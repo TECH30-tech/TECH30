@@ -1,0 +1,36 @@
+export const PRODUCTS = [
+  {
+    id: 'kiit-hub',
+    name: 'KIIT Hub Community',
+    slug: 'kiit-hub',
+    description: 'The central hub for KIIT students: events, resources, and community.',
+    url: '#',
+  },
+  {
+    id: 'tech-30',
+    name: 'TECH 30',
+    slug: 'tech-30',
+    description: 'Top 30 tech innovators program: challenges, mentorship, and recognition.',
+    url: '#',
+  },
+  {
+    id: 'socializ-games',
+    name: 'Socializ Games',
+    slug: 'socializ-games',
+    description: 'Gamified community challenges and leaderboard competitions.',
+    url: '#',
+  },
+] as const;
+
+export const BRANCHES = [
+  'Computer Science',
+  'Information Technology',
+  'Electronics',
+  'Mechanical',
+  'Civil',
+  'Electrical',
+  'Biotechnology',
+  'Other',
+] as const;
+
+export const MEMBERSHIP_ID_PREFIX = 'SLZ';

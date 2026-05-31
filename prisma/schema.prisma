@@ -1,0 +1,194 @@
+// Socializ Prisma schema.
+//
+// Auth.users is owned by Supabase and is NOT modeled here.
+// Profile.id is a UUID that matches auth.users.id by convention;
+// the linkage is enforced in the application layer (auth callback
+// upserts the profile row using the Supabase session's user.id).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Profile {
+  id            String    @id @db.Uuid
+  name          String?
+  email         String    @unique
+  branch        String?
+  year          Int?
+  interests     String[]  @default([])
+  avatarUrl     String?   @map("avatar_url")
+  membershipId  String?   @unique @map("membership_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships   CommunityMember[]
+  activityLogs  ActivityLog[]
+  leaderboard   LeaderboardScore[]
+  progress      UserRoadmapProgress[]
+  applications  Application[]
+  tickets       Ticket[]
+
+  @@map("profiles")
+}
+
+model Community {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  iconUrl     String?  @map("icon_url")
+  productUrl  String?  @map("product_url")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  members       CommunityMember[]
+  activityLogs  ActivityLog[]
+  leaderboard   LeaderboardScore[]
+  roadmapItems  RoadmapItem[]
+  applications  Application[]
+  tickets       Ticket[]
+
+  @@map("communities")
+}
+
+model CommunityMember {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  communityId String   @map("community_id") @db.Uuid
+  joinedAt    DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+  role        String   @default("member")
+
+  user      Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, communityId])
+  @@index([userId])
+  @@index([communityId])
+  @@map("community_members")
+}
+
+model ActivityLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  communityId String?  @map("community_id") @db.Uuid
+  action      String
+  points      Int      @default(0)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      Profile    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community? @relation(fields: [communityId], references: [id])
+
+  @@index([userId])
+  @@map("activity_logs")
+}
+
+model LeaderboardScore {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  communityId String?  @map("community_id") @db.Uuid
+  totalPoints Int      @default(0) @map("total_points")
+  rank        Int?
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      Profile    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community? @relation(fields: [communityId], references: [id])
+
+  @@unique([userId, communityId])
+  @@index([communityId, totalPoints(sort: Desc)])
+  @@map("leaderboard_scores")
+}
+
+enum RoadmapStatus {
+  planned
+  in_progress
+  completed
+}
+
+model RoadmapItem {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  communityId String?       @map("community_id") @db.Uuid
+  title       String
+  description String?
+  status      RoadmapStatus @default(planned)
+  targetDate  DateTime?     @map("target_date") @db.Date
+  orderIndex  Int           @default(0) @map("order_index")
+
+  community Community?            @relation(fields: [communityId], references: [id])
+  progress  UserRoadmapProgress[]
+
+  @@map("roadmap_items")
+}
+
+model UserRoadmapProgress {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  roadmapItemId String    @map("roadmap_item_id") @db.Uuid
+  completed     Boolean   @default(false)
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  user        Profile     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmapItem RoadmapItem @relation(fields: [roadmapItemId], references: [id])
+
+  @@unique([userId, roadmapItemId])
+  @@map("user_roadmap_progress")
+}
+
+enum ApplicationStatus {
+  pending
+  approved
+  rejected
+}
+
+model Application {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  communityId String?           @map("community_id") @db.Uuid
+  status      ApplicationStatus @default(pending)
+  appliedAt   DateTime          @default(now()) @map("applied_at") @db.Timestamptz(6)
+  reviewedAt  DateTime?         @map("reviewed_at") @db.Timestamptz(6)
+  notes       String?
+
+  user      Profile    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community? @relation(fields: [communityId], references: [id])
+
+  @@index([userId])
+  @@map("applications")
+}
+
+enum TicketStatus {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+enum TicketPriority {
+  low
+  medium
+  high
+}
+
+model Ticket {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  communityId String?        @map("community_id") @db.Uuid
+  title       String
+  description String?
+  status      TicketStatus   @default(open)
+  priority    TicketPriority @default(medium)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      Profile    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community? @relation(fields: [communityId], references: [id])
+
+  @@index([userId, status])
+  @@map("tickets")
+}
