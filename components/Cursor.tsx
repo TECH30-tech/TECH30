@@ -16,6 +16,7 @@ export default function Cursor() {
     let rx = mx;
     let ry = my;
     let rafId: number;
+    let expanded = false;
 
     const onMove = (e: MouseEvent) => {
       mx = e.clientX;
@@ -40,6 +41,7 @@ export default function Cursor() {
       ring.style.marginTop = "-28px";
       ring.style.marginLeft = "-28px";
     };
+
     const shrink = () => {
       ring.style.width = "36px";
       ring.style.height = "36px";
@@ -48,21 +50,31 @@ export default function Cursor() {
       ring.style.marginLeft = "-18px";
     };
 
-    const interactives = document.querySelectorAll<HTMLElement>(
-      "a, button, input, #headline"
-    );
-    interactives.forEach((el) => {
-      el.addEventListener("mouseenter", expand);
-      el.addEventListener("mouseleave", shrink);
-    });
+    const isInteractive = (el: Element | null): boolean =>
+      !!el?.closest("a, button, input, #headline");
+
+    const onOver = (e: MouseEvent) => {
+      if (isInteractive(e.target as Element) && !expanded) {
+        expand();
+        expanded = true;
+      }
+    };
+
+    const onOut = (e: MouseEvent) => {
+      if (expanded && !isInteractive(e.relatedTarget as Element | null)) {
+        shrink();
+        expanded = false;
+      }
+    };
+
+    document.addEventListener("mouseover", onOver);
+    document.addEventListener("mouseout", onOut);
 
     return () => {
       window.removeEventListener("mousemove", onMove);
       cancelAnimationFrame(rafId);
-      interactives.forEach((el) => {
-        el.removeEventListener("mouseenter", expand);
-        el.removeEventListener("mouseleave", shrink);
-      });
+      document.removeEventListener("mouseover", onOver);
+      document.removeEventListener("mouseout", onOut);
     };
   }, []);
 
