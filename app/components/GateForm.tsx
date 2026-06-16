@@ -5,9 +5,10 @@ interface Props {
   emailRef: RefObject<HTMLInputElement | null>;
   sent: boolean;
   setSent: (v: boolean) => void;
+  onOpen?: (email: string) => void;
 }
 
-export function GateForm({ gateRef, emailRef, sent, setSent }: Props) {
+export function GateForm({ gateRef, emailRef, sent, setSent, onOpen }: Props) {
   return (
     <div
       ref={gateRef}
@@ -33,11 +34,15 @@ export function GateForm({ gateRef, emailRef, sent, setSent }: Props) {
           autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!emailRef.current?.checkValidity()) {
-              emailRef.current?.reportValidity();
-              return;
+            if (onOpen) {
+              onOpen(emailRef.current?.value || "");
+            } else {
+              if (!emailRef.current?.checkValidity()) {
+                emailRef.current?.reportValidity();
+                return;
+              }
+              setSent(true);
             }
-            setSent(true);
           }}
           style={{
             display: "flex",
@@ -51,6 +56,12 @@ export function GateForm({ gateRef, emailRef, sent, setSent }: Props) {
             id="email"
             placeholder="YOUR.NAME@SIGNAL"
             required
+            onFocus={() => {
+              if (onOpen) {
+                emailRef.current?.blur();
+                onOpen(emailRef.current?.value || "");
+              }
+            }}
             style={{
               flex: 1,
               background: "transparent",

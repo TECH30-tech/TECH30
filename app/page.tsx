@@ -14,6 +14,8 @@ import { StatusBar } from "./components/StatusBar";
 import { RedactedBars } from "./components/RedactedBars";
 import { GateForm } from "./components/GateForm";
 import { WatchingCounter } from "./components/WatchingCounter";
+import { Navbar } from "./components/Navbar";
+import { EnrollModal } from "./components/EnrollModal";
 
 export default function Home() {
   const [statusLine, setStatusLine] = useState(STATUS_LINES[0].text);
@@ -32,6 +34,8 @@ export default function Home() {
   const watchCountRef = useRef<HTMLSpanElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const [sent, setSent] = useState(false);
+  const [enrollOpen, setEnrollOpen] = useState(false);
+  const [capturedEmail, setCapturedEmail] = useState("");
 
   useBootReveal({ scanRef, coverRef, headlineRef, statusRef, redactedRef, gateRef });
   useHeroGlitch(headlineRef);
@@ -40,6 +44,7 @@ export default function Home() {
 
   return (
     <>
+      <Navbar onRegisterClick={() => { setCapturedEmail(emailRef.current?.value || ""); setEnrollOpen(true); }} />
       <BackgroundLayers coverRef={coverRef} scanRef={scanRef} />
       <CornerBrackets />
       <PageLabels bottomLine={bottomLine} />
@@ -58,10 +63,21 @@ export default function Home() {
         <Headline headlineRef={headlineRef} />
         <StatusBar statusRef={statusRef} statusLine={statusLine} />
         <RedactedBars redactedRef={redactedRef} />
-        <GateForm gateRef={gateRef} emailRef={emailRef} sent={sent} setSent={setSent} />
+        <GateForm
+          gateRef={gateRef}
+          emailRef={emailRef}
+          sent={sent}
+          setSent={setSent}
+          onOpen={(email) => { setCapturedEmail(email); setEnrollOpen(true); }}
+        />
       </main>
 
       <WatchingCounter watchCountRef={watchCountRef} />
+      <EnrollModal
+        isOpen={enrollOpen}
+        initialEmail={capturedEmail}
+        onClose={() => setEnrollOpen(false)}
+      />
     </>
   );
 }
