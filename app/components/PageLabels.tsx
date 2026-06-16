@@ -19,10 +19,10 @@ const labelStyle = {
 export function PageLabels({ bottomLine }: Props) {
   return (
     <>
-      <div style={{ ...labelStyle, top: 74 }}>
+      <div className="sz-label-top" style={{ ...labelStyle, top: 74 }}>
         TRANSMISSION 00 &nbsp;//&nbsp; ENCRYPTED FEED &nbsp;//&nbsp; ▮▮▮ KHZ
       </div>
-      <div style={{ ...labelStyle, bottom: 24 }}>
+      <div className="sz-label-bottom" style={{ ...labelStyle, bottom: 24 }}>
         {bottomLine}
       </div>
     </>

@@ -22,7 +22,7 @@ export function Headline({ headlineRef }: Props) {
         maxWidth: "14ch",
       }}
     >
-      <span className="ln" data-text="LOST IN" style={{ height: 180, fontSize: 198 }}>LOST IN</span>
+      <span className="ln headline-l1" data-text="LOST IN" style={{ height: 180, fontSize: 198 }}>LOST IN</span>
       <span className="ln" data-text="TRANSMISSION">TRANSMISSION</span>
     </h1>
   );

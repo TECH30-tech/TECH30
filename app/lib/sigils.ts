@@ -97,7 +97,7 @@ export const PREMADE_SIGILS: SigilPattern[] = [
     ],
   },
   {
-    name: "GITTY.",
+    name: "RUAA",
     cells: [
       T,T,T,T,T,
       T,F,T,F,T,

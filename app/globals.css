@@ -383,6 +383,25 @@ body.modal-open main {
   .sz-ro-head { font-size: 42px; }
 }
 
+/* ===== MOBILE (homepage) ===== */
+@media (max-width: 767px) {
+  /* "LOST IN" span: inline 198px overflows any phone — scale to viewport */
+  .headline-l1 {
+    font-size: clamp(2.2rem, 22vw, 5rem) !important;
+    height: auto !important;
+  }
+
+  /* Top label: long nowrap string clips off narrow screens — hide */
+  .sz-label-top { display: none; }
+
+  /* Watching counter: hides at bottom-right to avoid overlap with bottom label */
+  .sz-watching { display: none; }
+
+  /* Nav tab padding: tighter on mobile so SOCIALIZ + first tab are visible */
+  .sz-nav-tab { padding: 8px 9px; font-size: 10px; }
+  .sz-nav-tab.sz-brand { padding: 8px 13px; font-size: 11px; }
+}
+
 /* ===== SIGIL EDITOR ===== */
 .sz-sig-editor { width: min(92vw, 580px); }
 
