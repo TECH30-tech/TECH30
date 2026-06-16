@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { findMemberByEmail, setCurrentMember } from "../lib/auth";
+import { useScramble } from "../hooks/useScramble";
 
 interface Props {
   isOpen: boolean;
@@ -12,6 +13,10 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
   const [email, setEmail] = useState("");
   const [err, setErr] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const KICKER = "Enter your frequency";
+  const scrambledKicker = useScramble(KICKER, isOpen, 380);
+  const scrambledErr = useScramble(err, err, 200);
 
   useEffect(() => {
     if (isOpen) {
@@ -69,7 +74,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
         <div className="sz-enroll-inner">
           <div className="sz-enroll-top">
             <div className="sz-enroll-title">
-              <span className="sz-enroll-dot" /> RE-ESTABLISH SIGNAL
+              RE-ESTABLISH SIGNAL
             </div>
             <button
               className="sz-enroll-x"
@@ -86,7 +91,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
             </div>
           </div>
           <div className="sz-enroll-body">
-            <div className="sz-enroll-kicker">Enter your frequency</div>
+            <div className="sz-enroll-kicker">{scrambledKicker}</div>
             <div className="sz-enroll-field">
               <input
                 ref={inputRef}
@@ -105,7 +110,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
               />
             </div>
             <div className={`sz-enroll-err${err ? " sz-show" : ""}`}>
-              {err}
+              {scrambledErr}
             </div>
             <button className="sz-enroll-next" onClick={handleSubmit}>
               CONNECT →

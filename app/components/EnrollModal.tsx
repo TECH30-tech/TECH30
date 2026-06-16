@@ -1,8 +1,9 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { genIdentity } from "../lib/identity";
 import { registerMember } from "../lib/auth";
+import { useScramble } from "../hooks/useScramble";
 
 interface Props {
   isOpen: boolean;
@@ -35,7 +36,7 @@ const STEPS: Step[] = [
   { key: "email",  kind: "text",   it: "email", ph: "YOU@SIGNAL", kicker: "Confirm your frequency" },
   { key: "branch", kind: "choice", opts: ["CSE","IT","ECE","EEE","MECH","CIVIL","DESIGN","OTHER"], kicker: "Select your division" },
   { key: "year",   kind: "choice", opts: ["1ST","2ND","3RD","4TH","ALUMNI"], kicker: "Transmission year" },
-  { key: "role",   kind: "choice", opts: ["BUILDER","CREATOR","ORGANIZER","EXPLORER","MEMBER"], kicker: "Declare your role", last: true },
+  { key: "role",   kind: "choice", opts: ["WEB DEV","ANDROID","CYBERSEC","UI/UX","ML/AI","GAME DEV","CLOUD","OTHER"], kicker: "Declare your role", last: true },
 ];
 
 export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
@@ -46,6 +47,45 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
   const [err, setErr] = useState("");
   const [bodyKey, setBodyKey] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const prevHeightRef = useRef<number>(0);
+
+  const kickerTrigger = `${cur}|${isOpen ? 1 : 0}`;
+  const scrambledKicker = useScramble(STEPS[cur].kicker, kickerTrigger, 380);
+  const scrambledErr = useScramble(err, err, 200);
+
+  function captureHeight() {
+    if (modalRef.current) {
+      prevHeightRef.current = modalRef.current.offsetHeight;
+    }
+  }
+
+  // FLIP height animation: animate from old height to new height on step change
+  useLayoutEffect(() => {
+    if (bodyKey === 0 || !prevHeightRef.current) return;
+    const el = modalRef.current;
+    if (!el) return;
+
+    const from = prevHeightRef.current;
+    const to = el.scrollHeight; // Natural new-content height (read before pinning)
+    prevHeightRef.current = 0;
+
+    if (Math.abs(from - to) < 2) return;
+
+    el.style.height = `${from}px`; // Pin to old height
+
+    // Double rAF: browser renders pinned height first, then transitions
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.style.height = `${to}px`;
+        el.addEventListener("transitionend", () => {
+          el.style.height = "";
+        }, { once: true });
+      });
+    });
+
+    return () => { if (modalRef.current) modalRef.current.style.height = ""; };
+  }, [bodyKey]);
 
   // Reset on open
   useEffect(() => {
@@ -125,6 +165,7 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
     const newData = { ...data, [step.key]: inputVal.trim() };
     setData(newData);
     if (cur < STEPS.length - 1) {
+      captureHeight();
       setCur((c) => c + 1);
     } else {
       complete(newData);
@@ -137,6 +178,7 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
     const curAtClick = cur;
     setTimeout(() => {
       if (curAtClick < STEPS.length - 1) {
+        captureHeight();
         setCur(curAtClick + 1);
       } else {
         complete(newData);
@@ -157,11 +199,12 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label="Enrollment"
+        ref={modalRef}
       >
         <div className="sz-enroll-inner">
           <div className="sz-enroll-top">
             <div className="sz-enroll-title">
-              <span className="sz-enroll-dot" /> SECURE ENROLLMENT
+              SECURE ENROLLMENT
             </div>
             <button className="sz-enroll-x" onClick={onClose} aria-label="close">
               ✕
@@ -178,7 +221,7 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
             </div>
           </div>
           <div className="sz-enroll-body" key={bodyKey}>
-            <div className="sz-enroll-kicker">{step.kicker}</div>
+            <div className="sz-enroll-kicker">{scrambledKicker}</div>
             {step.kind === "text" ? (
               <>
                 <div className="sz-enroll-field">
@@ -199,7 +242,7 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
                   />
                 </div>
                 <div className={`sz-enroll-err${err ? " sz-show" : ""}`}>
-                  {err}
+                  {scrambledErr}
                 </div>
                 <button className="sz-enroll-next" onClick={handleNext}>
                   {step.last ? "TRANSMIT →" : "CONTINUE →"}
