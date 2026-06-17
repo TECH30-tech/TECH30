@@ -56,6 +56,8 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose, onSwitchToLogi
   const kickerTrigger = `${cur}|${isOpen ? 1 : 0}`;
   const scrambledKicker = useScramble(STEPS[cur].kicker, kickerTrigger, 380);
   const scrambledErr = useScramble(err, err, 200);
+  const [nextScramKey, setNextScramKey] = useState(0);
+  const scrambledNext = useScramble(STEPS[cur].last ? "TRANSMIT →" : "CONTINUE →", nextScramKey, 260);
 
   useModalLifecycle(isOpen, onClose);
 
@@ -228,8 +230,8 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose, onSwitchToLogi
                 <div className={`sz-enroll-err${err ? " sz-show" : ""}`}>
                   {scrambledErr}
                 </div>
-                <button className="sz-enroll-next" onClick={handleNext}>
-                  {step.last ? "TRANSMIT →" : "CONTINUE →"}
+                <button className="sz-enroll-next" onClick={handleNext} onMouseEnter={() => setNextScramKey((k) => k + 1)}>
+                  <span>{scrambledNext}</span>
                 </button>
               </>
             ) : (

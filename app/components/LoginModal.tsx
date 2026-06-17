@@ -20,6 +20,8 @@ export function LoginModal({ isOpen, onClose, onSuccess, onSwitchToRegister }: P
   const KICKER = "Enter your frequency";
   const scrambledKicker = useScramble(KICKER, isOpen, 380);
   const scrambledErr = useScramble(err, err, 200);
+  const [connectScramKey, setConnectScramKey] = useState(0);
+  const scrambledConnect = useScramble("CONNECT →", connectScramKey, 260);
 
   useModalLifecycle(isOpen, onClose);
 
@@ -98,8 +100,8 @@ export function LoginModal({ isOpen, onClose, onSuccess, onSwitchToRegister }: P
             <div className={`sz-enroll-err${err ? " sz-show" : ""}`}>
               {scrambledErr}
             </div>
-            <button className="sz-enroll-next" onClick={handleSubmit}>
-              CONNECT →
+            <button className="sz-enroll-next" onClick={handleSubmit} onMouseEnter={() => setConnectScramKey((k) => k + 1)}>
+              <span>{scrambledConnect}</span>
             </button>
           </div>
           <div className="sz-enroll-nav">

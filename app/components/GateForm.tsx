@@ -1,4 +1,5 @@
-import { RefObject } from "react";
+import { RefObject, useState } from "react";
+import { useScramble } from "../hooks/useScramble";
 
 interface Props {
   gateRef: RefObject<HTMLDivElement | null>;
@@ -11,6 +12,11 @@ interface Props {
 }
 
 export function GateForm({ gateRef, emailRef, sent, setSent, onOpen, isLoggedIn, onTransit }: Props) {
+  const [scramKey, setScramKey] = useState(0);
+  const [txScramKey, setTxScramKey] = useState(0);
+  const transitLabel = useScramble("TRANSIT", scramKey, 260);
+  const transmitLabel = useScramble("TRANSMIT", txScramKey, 260);
+
   return (
     <div
       ref={gateRef}
@@ -36,33 +42,15 @@ export function GateForm({ gateRef, emailRef, sent, setSent, onOpen, isLoggedIn,
         <form
           id="form"
           autoComplete="off"
+          className="sz-transit-form"
           onSubmit={(e) => { e.preventDefault(); onTransit?.(); }}
-          style={{
-            display: "flex",
-            gap: 0,
-            border: "1px solid rgba(233,231,224,0.18)",
-          }}
         >
           <button
             type="submit"
-            style={{
-              width: "100%",
-              background: "#e9e7e0",
-              color: "#07070a",
-              border: "none",
-              fontFamily: "'Space Mono', ui-monospace, monospace",
-              fontWeight: 700,
-              fontSize: 12,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
-              padding: "15px 22px",
-              cursor: "none",
-              transition: "opacity 0.2s ease",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.82")}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            className="sz-transit-btn"
+            onMouseEnter={() => setScramKey((k) => k + 1)}
           >
-            Transit
+            <span>{transitLabel}</span>
           </button>
         </form>
       ) : !sent ? (
@@ -114,23 +102,11 @@ export function GateForm({ gateRef, emailRef, sent, setSent, onOpen, isLoggedIn,
           />
           <button
             type="submit"
-            style={{
-              background: "#e9e7e0",
-              color: "#07070a",
-              border: "none",
-              fontFamily: "'Space Mono', ui-monospace, monospace",
-              fontWeight: 700,
-              fontSize: 12,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
-              padding: "0 22px",
-              cursor: "none",
-              transition: "opacity 0.2s ease",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.82")}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            className="sz-transit-btn"
+            style={{ padding: "0 22px", width: "auto" }}
+            onMouseEnter={() => setTxScramKey((k) => k + 1)}
           >
-            Transmit
+            <span>{transmitLabel}</span>
           </button>
         </form>
       ) : (

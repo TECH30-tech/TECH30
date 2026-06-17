@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useScramble } from "../hooks/useScramble";
 import { genIdentity } from "../lib/identity";
 import { updateMemberSigil } from "../lib/auth";
 import { formatIssuedDate } from "../lib/utils";
@@ -39,6 +40,7 @@ function Val({ children }: { children: React.ReactNode }) {
 
 export default function ProfileClient() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const hashSigilRef = useRef<boolean[]>([]);
   const [member, setMember] = useState<Member>(SAMPLE);
   const [idData, setIdData] = useState({ memberId: "", handle: "", cohort: 0, hash: 0 });
@@ -48,7 +50,15 @@ export default function ProfileClient() {
   const [loaded, setLoaded] = useState(false);
   const [copyLabel, setCopyLabel] = useState("⧉");
   const [dlLabel, setDlLabel] = useState("PNG ↓");
+  const [dlScramKey, setDlScramKey] = useState(0);
+  const [copyScramKey, setCopyScramKey] = useState(0);
+  const [sigilScramKey, setSigilScramKey] = useState(0);
+  const [returnScramKey, setReturnScramKey] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
+  const scrambledDl = useScramble("Download Credential", dlScramKey, 280);
+  const scrambledCopy = useScramble("Copy Handle", copyScramKey, 260);
+  const scrambledSigil = useScramble("Customize Sigil", sigilScramKey, 260);
+  const scrambledReturn = useScramble("Return to Transmission", returnScramKey, 300);
 
   useEffect(() => {
     let M: Member = SAMPLE;
@@ -127,6 +137,27 @@ export default function ProfileClient() {
     }, "image/png");
   }
 
+  function handleCardMove(e: React.MouseEvent<HTMLDivElement>) {
+    const el = cardRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--rx", `${(0.5 - y) * 12}deg`);
+    el.style.setProperty("--ry", `${(x - 0.5) * 12}deg`);
+    el.style.setProperty("--cx", `${x * 100}%`);
+    el.style.setProperty("--cy", `${y * 100}%`);
+    el.classList.add("sz-card-alive");
+  }
+
+  function handleCardLeave() {
+    const el = cardRef.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+    el.classList.remove("sz-card-alive");
+  }
+
   function copyHandle() {
     const txt = idData.handle;
     const done = () => {
@@ -166,7 +197,8 @@ export default function ProfileClient() {
 
       <main className="sz-wrap">
         {/* membership card */}
-        <div className="sz-card sz-reveal" style={{ "--d": "0.05s" } as React.CSSProperties}>
+        <div className="sz-card sz-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
+          <span aria-hidden className="sz-card-glow" />
           <div className="sz-c-top">
             <div className="sz-c-brand">SOCIALIZZ</div>
             <div className="sz-c-status">
@@ -225,17 +257,17 @@ export default function ProfileClient() {
             <div className="sz-ro-row"><span className="sz-k">Cohort</span><span className="sz-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
           </div>
           <div className="sz-ro-actions">
-            <button className="sz-btn sz-primary" onClick={downloadCard}>
-              Download Credential <span className="sz-x">{dlLabel}</span>
+            <button className="sz-btn sz-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
+              <span>{scrambledDl}</span> <span className="sz-x">{dlLabel}</span>
             </button>
-            <button className="sz-btn" onClick={copyHandle}>
-              Copy Handle <span className="sz-x">{copyLabel}</span>
+            <button className="sz-btn" onClick={copyHandle} onMouseEnter={() => setCopyScramKey((k) => k + 1)}>
+              <span>{scrambledCopy}</span> <span className="sz-x">{copyLabel}</span>
             </button>
-            <button className="sz-btn" onClick={() => setEditorOpen(true)}>
-              Customize Sigil <span className="sz-x">◈</span>
+            <button className="sz-btn" onClick={() => setEditorOpen(true)} onMouseEnter={() => setSigilScramKey((k) => k + 1)}>
+              <span>{scrambledSigil}</span> <span className="sz-x">◈</span>
             </button>
-            <a className="sz-btn" href="/">
-              Return to Transmission <span className="sz-x">←</span>
+            <a className="sz-btn" href="/" onMouseEnter={() => setReturnScramKey((k) => k + 1)}>
+              <span>{scrambledReturn}</span> <span className="sz-x">←</span>
             </a>
           </div>
           <div className="sz-ro-note">
