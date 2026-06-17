@@ -101,13 +101,109 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       return fireBlip(intensity);
     }
 
+    const originalTexts = ["LOST IN", "TRANSMISSION"];
+    const transitionedTexts = ["SOCIALIZZ", "COMING SOON"];
+    let isTransitioned = false;
+    let transitioning = false;
+
+    // ── Generic text transition: three-phase mega glitch swaps displayed text
+    function fireTextTransition(newTexts: string[], onComplete?: () => void) {
+      const tl = gsap.timeline({ onComplete });
+
+      const addChromatic = (at: number, dx: number, opTarget: number, hold: number) => {
+        tl.call(() => {
+          gsap.set(layersA, { color: "oklch(0.70 0.20 32)", x: -dx, clipPath: clip(randomRange(0, 70), randomRange(10, 35)), opacity: 0 });
+          gsap.set(layersB, { color: "oklch(0.78 0.15 220)", x: dx, clipPath: clip(randomRange(10, 80), randomRange(10, 30)), opacity: 0 });
+        }, [], at);
+        tl.to([...layersA, ...layersB], { opacity: opTarget, duration: 0.014 }, at);
+        tl.to([...layersA, ...layersB], { opacity: 0, x: 0, clipPath: "none", duration: 0.02 }, at + hold);
+      };
+
+      // Phase 1 – Escalation: three chromatic waves ramping in intensity (t=0 → 0.19s)
+      addChromatic(0,     10, 0.50, 0.022);
+      tl.to(lines, { x: randomRange(-5, 5), duration: 0.012 }, 0);
+      tl.to(lines, { x: 0, duration: 0.02 }, 0.012);
+
+      addChromatic(0.065, 20, 0.72, 0.022);
+      tl.to(lines, { x: randomRange(-10, 10), duration: 0.012 }, 0.065);
+      tl.to(lines, { x: 0, duration: 0.02 }, 0.077);
+
+      addChromatic(0.130, 32, 0.88, 0.022);
+      tl.to(lines, { x: randomRange(-15, 15), duration: 0.012 }, 0.13);
+      tl.to(lines, { x: 0, duration: 0.022 }, 0.142);
+
+      // Phase 2 – Scan tears + violent horizontal jerk (t=0.19 → 0.30s)
+      tl.call(() => {
+        gsap.set(layersA, { color: "#e9e7e0", x: 30, clipPath: clip(randomRange(0, 55), randomRange(10, 28)), opacity: 0 });
+        gsap.set(layersB, { color: "#e9e7e0", x: -22, clipPath: clip(randomRange(30, 85), randomRange(8, 20)), opacity: 0 });
+      }, [], 0.195);
+      tl.to([...layersA, ...layersB], { opacity: 0.92, duration: 0.012 }, 0.195);
+      tl.to(lines, { x: -20, duration: 0.012 }, 0.195);
+      tl.to([...layersA, ...layersB], { opacity: 0, x: 0, clipPath: "none", duration: 0.018 }, 0.215);
+      tl.to(lines, { x: 10, duration: 0.01 }, 0.215);
+      tl.to(lines, { x: 0, duration: 0.018 }, 0.225);
+
+      addChromatic(0.245, 38, 0.94, 0.022);
+      tl.to(lines, { x: 16, duration: 0.01 }, 0.245);
+      tl.to(lines, { x: -20, duration: 0.012 }, 0.255);
+      tl.to(lines, { x: 0, duration: 0.018 }, 0.267);
+
+      // Phase 3 – Peak corruption: full-field color flood, headline shakes, lines go dark (t=0.29 → 0.37s)
+      tl.call(() => {
+        gsap.set(layersA, { color: "oklch(0.70 0.20 32)", x: -44, clipPath: "none", opacity: 0 });
+        gsap.set(layersB, { color: "oklch(0.78 0.15 220)", x: 44, clipPath: "none", opacity: 0 });
+      }, [], 0.29);
+      tl.to([...layersA, ...layersB], { opacity: 1.0, duration: 0.01 }, 0.29);
+      tl.to(headline, { x: 8, duration: 0.01 }, 0.29);
+      tl.to(lines, { x: 22, color: "oklch(0.70 0.20 32)", duration: 0.012 }, 0.29);
+      tl.to(headline, { x: -10, duration: 0.012 }, 0.30);
+      tl.to(lines, { x: -28, duration: 0.014 }, 0.30);
+      tl.to(headline, { x: 6, duration: 0.01 }, 0.312);
+      tl.to(lines, { x: 14, duration: 0.01 }, 0.312);
+      tl.to(headline, { x: 0, duration: 0.014 }, 0.322);
+      tl.to(lines, { x: 0, color: "#e9e7e0", opacity: 0.04, duration: 0.012 }, 0.322); // lines nearly invisible
+
+      // Full whiteout: layers saturate while lines are invisible (t=0.34 → 0.38s)
+      tl.to([...layersA, ...layersB], { x: 0, opacity: 1.0, duration: 0.01 }, 0.34);
+
+      // ── TEXT SWAP at peak darkness (t=0.38s)
+      tl.call(() => {
+        lines.forEach((ln, i) => {
+          for (const node of Array.from(ln.childNodes)) {
+            if (node.nodeType === 3) { node.textContent = newTexts[i]; break; }
+          }
+          ln.setAttribute("data-text", newTexts[i]);
+          layersA[i].textContent = newTexts[i];
+          layersB[i].textContent = newTexts[i];
+        });
+      }, [], 0.38);
+      tl.to([...layersA, ...layersB], { opacity: 0, duration: 0.02 }, 0.38);
+
+      // New text snaps in with settling shocks (t=0.40 → 0.52s)
+      tl.to(lines, { x: -14, opacity: 1, duration: 0.012 }, 0.40);
+      tl.to(lines, { x: 8, duration: 0.014 }, 0.412);
+      tl.to(lines, { x: 0, duration: 0.03, ease: "power3.out" }, 0.426);
+
+      // Three decaying chromatic echoes as system stabilises (t=0.50 → 0.76s)
+      addChromatic(0.50, 16, 0.38, 0.022);
+      addChromatic(0.62, 10, 0.24, 0.020);
+      addChromatic(0.72, 5,  0.13, 0.018);
+
+      // Hard cleanup
+      tl.set([...layersA, ...layersB], { opacity: 0, x: 0, clipPath: "none" }, 0.80);
+      tl.set(lines, { x: 0, opacity: 1, color: "#e9e7e0" }, 0.80);
+      tl.set(headline, { x: 0 }, 0.80);
+
+      return tl;
+    }
+
     let ambientTimer: ReturnType<typeof setTimeout>;
     let hovering = false;
 
     function scheduleNext() {
-      const ms = hovering ? randomRange(320, 820) : randomRange(4200, 10500);
+      const ms = hovering ? randomRange(180, 500) : randomRange(1000, 2200);
       ambientTimer = setTimeout(() => {
-        fireGlitch(hovering ? 1.6 : 1);
+        fireGlitch(hovering ? 2.2 : 2.2);
         scheduleNext();
       }, ms);
     }
@@ -115,19 +211,40 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
     function onEnter() {
       hovering = true;
       clearTimeout(ambientTimer);
-      // burst on hover entry — three rapid micro-glitches
-      fireGlitch(1.5);
-      setTimeout(() => fireGlitch(1.3), 75);
-      setTimeout(() => fireGlitch(2.0), 160);
-      scheduleNext();
+      if (isTransitioned && !transitioning) {
+        transitioning = true;
+        fireTextTransition(originalTexts, () => {
+          isTransitioned = false;
+          transitioning = false;
+          scheduleNext(); // hovering=true → fast interval
+        });
+        // extra glitch chaos alongside the transition
+        setTimeout(() => fireGlitch(2.6), 60);
+        setTimeout(() => fireGlitch(2.3), 130);
+        setTimeout(() => fireGlitch(2.8), 220);
+      } else if (!transitioning) {
+        fireGlitch(1.5);
+        setTimeout(() => fireGlitch(1.3), 75);
+        setTimeout(() => fireGlitch(2.0), 160);
+        scheduleNext();
+      }
     }
 
     function onLeave() {
       hovering = false;
       clearTimeout(ambientTimer);
-      gsap.set([...layersA, ...layersB], { opacity: 0, x: 0, clipPath: "none" });
-      gsap.set(lines, { x: 0 });
-      scheduleNext();
+      if (!isTransitioned && !transitioning) {
+        transitioning = true;
+        fireTextTransition(transitionedTexts, () => {
+          isTransitioned = true;
+          transitioning = false;
+          scheduleNext();
+        });
+      } else {
+        gsap.set([...layersA, ...layersB], { opacity: 0, x: 0, clipPath: "none" });
+        gsap.set(lines, { x: 0 });
+        scheduleNext();
+      }
     }
 
     headline.addEventListener("mouseenter", onEnter);
@@ -146,7 +263,20 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       setTimeout(() => fireGlitch(2.0), jitter(160, 18));
     }, jitter(1100, 45));
 
-    // Burst 2 — 55% chance; fires ~2.15 s in
+    // Mega transition — fires ~400ms after Burst 1 settles, morphs text to "SOCIALIZZ COMING SOON"
+    const megaTimer = setTimeout(() => {
+      if (!transitioning) {
+        transitioning = true;
+        fireTextTransition(transitionedTexts, () => {
+          isTransitioned = true;
+          transitioning = false;
+          // if user is already hovering when this completes, immediately reverse
+          if (hovering) onEnter();
+        });
+      }
+    }, jitter(1520, 40));
+
+    // Burst 2 — 55% chance; fires ~2.15 s in (glitches the new text)
     const fires2 = Math.random() < 0.55;
     let introTimer2: ReturnType<typeof setTimeout> | undefined;
     if (fires2) {
@@ -159,6 +289,7 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
     return () => {
       clearTimeout(ambientTimer);
       clearTimeout(introTimer1);
+      clearTimeout(megaTimer);
       clearTimeout(introTimer2);
       clearTimeout(initTimer);
       headline.removeEventListener("mouseenter", onEnter);
