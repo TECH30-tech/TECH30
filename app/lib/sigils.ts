@@ -57,7 +57,7 @@ export const PREMADE_SIGILS: SigilPattern[] = [
     ],
   },
   {
-    name: "CHECKERMAN",
+    name: "MASON",
     cells: [
       F,F,T,F,F,
       T,F,F,F,T,
@@ -87,17 +87,17 @@ export const PREMADE_SIGILS: SigilPattern[] = [
     ],
   },
   {
-    name: "SIGNAL",
+    name: "RUAA",
     cells: [
+      T,T,F,T,T,
+      F,T,F,T,F,
       T,T,T,T,T,
-      T,F,F,F,T,
       T,F,T,F,T,
-      T,F,F,F,T,
       T,T,T,T,T,
     ],
   },
   {
-    name: "RUAA",
+    name: "GIITY",
     cells: [
       T,T,T,T,T,
       T,F,T,F,T,

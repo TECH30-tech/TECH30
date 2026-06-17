@@ -225,7 +225,7 @@ body.modal-open main {
   width: min(92vw, 500px);
   transform: translate(-50%,-50%) scaleY(0.02); transform-origin: center;
   background: #0a0a0f; border: 1px solid rgba(233,231,224,0.16);
-  opacity: 0; visibility: hidden; overflow: hidden;
+  opacity: 0; visibility: hidden; overflow-x: hidden; overflow-y: auto; max-height: min(90dvh, 700px);
   transition: transform 0.5s cubic-bezier(0.2,0.8,0.2,1), opacity 0.35s ease, visibility 0.5s, height 0.36s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .sz-enroll.sz-show {
@@ -516,23 +516,57 @@ body.modal-open main {
 /* ===== SIGIL EDITOR ===== */
 .sz-sig-editor { width: min(92vw, 580px); }
 
+/* tab row: scrolls horizontally so locked future tabs bleed off-edge */
+.sz-sig-tabs-wrap {
+  position: relative;
+  margin-bottom: 20px;
+}
+.sz-sig-tabs-wrap::after {
+  content: "";
+  position: absolute; right: 0; top: 0; bottom: 1px;
+  width: 56px;
+  background: linear-gradient(to right, transparent, #0a0a0f);
+  pointer-events: none;
+}
 .sz-sig-tabs {
-  display: flex; gap: 0; margin-bottom: 20px;
+  display: flex; gap: 0;
+  overflow-x: auto; scrollbar-width: none;
   border-bottom: 1px solid rgba(233,231,224,0.1);
 }
+.sz-sig-tabs::-webkit-scrollbar { display: none; }
 .sz-sig-tab {
   background: transparent; border: none; border-bottom: 2px solid transparent;
   color: rgba(233,231,224,0.35); font-family: var(--font-mono); font-size: 11px;
   letter-spacing: 0.22em; padding: 8px 16px 10px; cursor: none;
+  white-space: nowrap; flex-shrink: 0;
   transition: color 0.18s, border-color 0.18s; margin-bottom: -1px;
 }
 .sz-sig-tab:hover { color: rgba(233,231,224,0.7); }
 .sz-sig-tab.sz-active { color: #e9e7e0; border-bottom-color: #e9e7e0; }
+/* locked future-channel tabs */
+.sz-sig-tab-locked {
+  opacity: 0.18; cursor: not-allowed !important;
+}
+.sz-sig-tab-locked::after {
+  content: " ⌀";
+  font-size: 9px; opacity: 0.6;
+}
 
 .sz-sig-body { margin-bottom: 4px; }
 
+/* custom scrollbar — project palette */
+.sz-enroll ::-webkit-scrollbar,
+.sz-premade-gallery::-webkit-scrollbar { width: 3px; }
+.sz-enroll ::-webkit-scrollbar-track,
+.sz-premade-gallery::-webkit-scrollbar-track { background: rgba(233,231,224,0.04); }
+.sz-enroll ::-webkit-scrollbar-thumb,
+.sz-premade-gallery::-webkit-scrollbar-thumb { background: rgba(233,231,224,0.22); }
+.sz-enroll ::-webkit-scrollbar-thumb:hover,
+.sz-premade-gallery::-webkit-scrollbar-thumb:hover { background: rgba(233,231,224,0.5); }
+.sz-premade-gallery { scrollbar-width: thin; scrollbar-color: rgba(233,231,224,0.22) rgba(233,231,224,0.04); }
+
 /* premade gallery */
-.sz-premade-gallery { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 12px; }
+.sz-premade-gallery { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 12px; max-height: 300px; overflow-y: auto; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
 .sz-premade-item {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   background: transparent; border: 1px solid rgba(233,231,224,0.12);
@@ -588,3 +622,54 @@ body.modal-open main {
 }
 .sz-sig-save:hover { opacity: 0.85; }
 .sz-sig-save.sz-disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ===== SIGIL EDITOR — ANDROID / TOUCH ===== */
+@media (pointer: coarse), (max-width: 600px) {
+  /* bottom-sheet: avoids virtual keyboard clipping the centered modal */
+  .sz-enroll {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-height: 88dvh;
+    overflow-y: auto;
+    transform: translateY(105%);
+    transform-origin: bottom;
+    transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, visibility 0.42s;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+  .sz-enroll.sz-show {
+    transform: translateY(0);
+  }
+  /* corner brackets look wrong on a full-width sheet */
+  .sz-enroll::before,
+  .sz-enroll::after { display: none; }
+  /* tighter inner padding */
+  .sz-enroll-inner { padding: 18px 16px 20px; }
+  /* full-width editor inside */
+  .sz-sig-editor { width: 100%; }
+  /* bigger tap targets on premade items */
+  .sz-premade-item { padding: 12px 10px; }
+  .sz-mini-sigil { width: 48px; height: 48px; }
+  /* cap gallery height so save button stays reachable */
+  .sz-premade-gallery { max-height: 230px; overflow-y: auto; }
+  /* generate panel spacing */
+  .sz-gen-panel { gap: 16px; }
+  /* save + back buttons: full-width, finger-friendly */
+  .sz-enroll-nav { gap: 12px; flex-direction: column-reverse; }
+  .sz-sig-save,
+  .sz-enroll-back {
+    width: 100%; text-align: center; padding: 14px 18px;
+  }
+  /* all interactive inside modal: auto cursor on touch */
+  .sz-enroll .sz-sig-tab,
+  .sz-enroll .sz-premade-item,
+  .sz-enroll .sz-gen-btn,
+  .sz-enroll .sz-gen-restore,
+  .sz-enroll .sz-sig-save,
+  .sz-enroll .sz-enroll-back,
+  .sz-enroll .sz-enroll-x { cursor: auto; }
+}

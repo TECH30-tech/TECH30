@@ -64,19 +64,21 @@ export function SigilEditor({ isOpen, defaultSigil, onSave, onClose }: Props) {
             <button className="sz-enroll-x" onClick={onClose} aria-label="close">✕</button>
           </div>
 
-          <div className="sz-sig-tabs">
-            <button
-              className={`sz-sig-tab${tab === "premade" ? " sz-active" : ""}`}
-              onClick={() => setTab("premade")}
-            >
-              PREMADE
-            </button>
-            <button
-              className={`sz-sig-tab${tab === "generate" ? " sz-active" : ""}`}
-              onClick={() => setTab("generate")}
-            >
-              GENERATE
-            </button>
+          <div className="sz-sig-tabs-wrap">
+            <div className="sz-sig-tabs">
+              <button
+                className={`sz-sig-tab${tab === "premade" ? " sz-active" : ""}`}
+                onClick={() => setTab("premade")}
+              >
+                PREMADE
+              </button>
+              <button
+                className={`sz-sig-tab${tab === "generate" ? " sz-active" : ""}`}
+                onClick={() => setTab("generate")}
+              >
+                GENERATE
+              </button>
+            </div>
           </div>
 
           <div className="sz-sig-body">
