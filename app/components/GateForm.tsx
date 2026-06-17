@@ -6,29 +6,66 @@ interface Props {
   sent: boolean;
   setSent: (v: boolean) => void;
   onOpen?: (email: string) => void;
+  isLoggedIn?: boolean;
+  onTransit?: () => void;
 }
 
-export function GateForm({ gateRef, emailRef, sent, setSent, onOpen }: Props) {
+export function GateForm({ gateRef, emailRef, sent, setSent, onOpen, isLoggedIn, onTransit }: Props) {
   return (
     <div
       ref={gateRef}
       style={{ marginTop: 56, width: "100%", maxWidth: 440 }}
     >
-      <div
-        className="gate-kicker"
-        style={{
-          fontSize: 11,
-          letterSpacing: "0.26em",
-          textTransform: "uppercase",
-          opacity: sent ? 0.25 : 0.45,
-          marginBottom: 16,
-          fontFamily: "'Space Mono', ui-monospace, monospace",
-          clipPath: "inset(0 100% 0 0)",
-        }}
-      >
-        Leave a frequency. We will open the channel to you first.
-      </div>
-      {!sent ? (
+      {!isLoggedIn && (
+        <div
+          className="gate-kicker"
+          style={{
+            fontSize: 11,
+            letterSpacing: "0.26em",
+            textTransform: "uppercase",
+            opacity: sent ? 0.25 : 0.45,
+            marginBottom: 16,
+            fontFamily: "'Space Mono', ui-monospace, monospace",
+            clipPath: "inset(0 100% 0 0)",
+          }}
+        >
+          Leave a frequency. We will open the channel to you first.
+        </div>
+      )}
+      {isLoggedIn ? (
+        <form
+          id="form"
+          autoComplete="off"
+          onSubmit={(e) => { e.preventDefault(); onTransit?.(); }}
+          style={{
+            display: "flex",
+            gap: 0,
+            border: "1px solid rgba(233,231,224,0.18)",
+          }}
+        >
+          <button
+            type="submit"
+            style={{
+              width: "100%",
+              background: "#e9e7e0",
+              color: "#07070a",
+              border: "none",
+              fontFamily: "'Space Mono', ui-monospace, monospace",
+              fontWeight: 700,
+              fontSize: 12,
+              letterSpacing: "0.16em",
+              textTransform: "uppercase",
+              padding: "15px 22px",
+              cursor: "none",
+              transition: "opacity 0.2s ease",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.82")}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+          >
+            Transit
+          </button>
+        </form>
+      ) : !sent ? (
         <form
           id="form"
           autoComplete="off"

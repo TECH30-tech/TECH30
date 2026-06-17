@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { PREMADE_SIGILS } from "../lib/sigils";
+import { useModalLifecycle } from "../hooks/useModalLifecycle";
 
 interface Props {
   isOpen: boolean;
@@ -26,25 +27,14 @@ export function SigilEditor({ isOpen, defaultSigil, onSave, onClose }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [genDraft, setGenDraft] = useState<boolean[]>(() => randSigil());
 
-  useEffect(() => {
-    if (isOpen) {
-      document.body.classList.add("modal-open");
-      setSelected(null);
-      setGenDraft(randSigil());
-    } else {
-      document.body.classList.remove("modal-open");
-    }
-    return () => document.body.classList.remove("modal-open");
-  }, [isOpen]);
+  useModalLifecycle(isOpen, onClose);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isOpen, onClose]);
+    if (isOpen) {
+      setSelected(null);
+      setGenDraft(randSigil());
+    }
+  }, [isOpen]);
 
   function handleSave() {
     if (tab === "premade") {

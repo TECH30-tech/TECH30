@@ -14,9 +14,26 @@ export interface Member {
 const CURRENT_KEY = "socializz_member";
 const ALL_KEY = "socializz_members";
 
+function isMember(v: unknown): v is Member {
+  if (typeof v !== "object" || v === null) return false;
+  const m = v as Record<string, unknown>;
+  return (
+    typeof m.name === "string" &&
+    typeof m.email === "string" &&
+    typeof m.branch === "string" &&
+    typeof m.year === "string" &&
+    typeof m.role === "string" &&
+    typeof m.issued === "number" &&
+    typeof m.memberId === "string" &&
+    typeof m.handle === "string" &&
+    typeof m.cohort === "number"
+  );
+}
+
 export function getCurrentMember(): Member | null {
   try {
-    return JSON.parse(localStorage.getItem(CURRENT_KEY) || "null");
+    const parsed = JSON.parse(localStorage.getItem(CURRENT_KEY) || "null");
+    return isMember(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -36,7 +53,8 @@ export function logout(): void {
 
 export function getAllMembers(): Member[] {
   try {
-    return JSON.parse(localStorage.getItem(ALL_KEY) || "[]");
+    const parsed = JSON.parse(localStorage.getItem(ALL_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter(isMember) : [];
   } catch {
     return [];
   }

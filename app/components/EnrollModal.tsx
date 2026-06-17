@@ -3,7 +3,9 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { genIdentity } from "../lib/identity";
 import { registerMember } from "../lib/auth";
+import { isValidEmail } from "../lib/utils";
 import { useScramble } from "../hooks/useScramble";
+import { useModalLifecycle } from "../hooks/useModalLifecycle";
 
 interface Props {
   isOpen: boolean;
@@ -54,6 +56,8 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
   const scrambledKicker = useScramble(STEPS[cur].kicker, kickerTrigger, 380);
   const scrambledErr = useScramble(err, err, 200);
 
+  useModalLifecycle(isOpen, onClose);
+
   function captureHeight() {
     if (modalRef.current) {
       prevHeightRef.current = modalRef.current.offsetHeight;
@@ -67,14 +71,13 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
     if (!el) return;
 
     const from = prevHeightRef.current;
-    const to = el.scrollHeight; // Natural new-content height (read before pinning)
+    const to = el.scrollHeight;
     prevHeightRef.current = 0;
 
     if (Math.abs(from - to) < 2) return;
 
-    el.style.height = `${from}px`; // Pin to old height
+    el.style.height = `${from}px`;
 
-    // Double rAF: browser renders pinned height first, then transitions
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         el.style.height = `${to}px`;
@@ -96,26 +99,6 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
     }
   }, [isOpen, initialEmail]);
 
-  // body.modal-open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.classList.add("modal-open");
-    } else {
-      document.body.classList.remove("modal-open");
-    }
-    return () => document.body.classList.remove("modal-open");
-  }, [isOpen]);
-
-  // Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isOpen, onClose]);
-
   // Step change: set input, focus, reset animation
   useEffect(() => {
     if (!isOpen) return;
@@ -133,7 +116,7 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
       setErr("// DESIGNATION REQUIRED");
       return false;
     }
-    if (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim())) {
+    if (key === "email" && !isValidEmail(val)) {
       setErr("// INVALID FREQUENCY");
       return false;
     }

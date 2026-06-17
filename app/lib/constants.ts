@@ -1,3 +1,5 @@
+export { pickWeighted } from "./utils";
+
 export const redactedBars = [
   { width: 64, thin: false },
   { width: 120, thin: true },
@@ -23,13 +25,3 @@ export const BOTTOM_LINES = [
   { text: "UNAUTHORIZED OUTBOUND SIGNALS WILL BE TRACED", weight: 1 },
   { text: "TWO-WAY HANDSHAKE PROTOCOL SUSPENDED", weight: 1 },
 ];
-
-export function pickWeighted<T extends { weight: number }>(lines: T[]): T {
-  const total = lines.reduce((s, l) => s + l.weight, 0);
-  let r = Math.random() * total;
-  for (const line of lines) {
-    r -= line.weight;
-    if (r <= 0) return line;
-  }
-  return lines[lines.length - 1];
-}

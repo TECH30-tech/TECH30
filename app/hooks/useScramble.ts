@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "../lib/utils";
 
 const CHARS = "▓░▒╳╱┼╪█■▪╬";
-
-function prefersReduced(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 export function useScramble(
   target: string,
@@ -22,7 +16,7 @@ export function useScramble(
   useEffect(() => {
     const t = targetRef.current;
     if (!t) { setText(""); return; }
-    if (prefersReduced()) { setText(t); return; }
+    if (prefersReducedMotion()) { setText(t); return; }
 
     const start = performance.now();
 

@@ -1,7 +1,9 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { findMemberByEmail, setCurrentMember } from "../lib/auth";
+import { isValidEmail } from "../lib/utils";
 import { useScramble } from "../hooks/useScramble";
+import { useModalLifecycle } from "../hooks/useModalLifecycle";
 
 interface Props {
   isOpen: boolean;
@@ -18,6 +20,8 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
   const scrambledKicker = useScramble(KICKER, isOpen, 380);
   const scrambledErr = useScramble(err, err, 200);
 
+  useModalLifecycle(isOpen, onClose);
+
   useEffect(() => {
     if (isOpen) {
       setEmail("");
@@ -26,27 +30,8 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isOpen, onClose]);
-
-  // body.modal-open for blur effect
-  useEffect(() => {
-    if (isOpen) {
-      document.body.classList.add("modal-open");
-    } else {
-      document.body.classList.remove("modal-open");
-    }
-    return () => document.body.classList.remove("modal-open");
-  }, [isOpen]);
-
   function handleSubmit() {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!isValidEmail(email)) {
       setErr("// INVALID FREQUENCY");
       return;
     }

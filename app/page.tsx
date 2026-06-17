@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { STATUS_LINES, BOTTOM_LINES, pickWeighted } from "./lib/constants";
+import { useRouter } from "next/navigation";
+import { STATUS_LINES, BOTTOM_LINES } from "./lib/constants";
+import { pickWeighted } from "./lib/utils";
+import { getCurrentMember } from "./lib/auth";
 import { useBootReveal } from "./hooks/useBootReveal";
 import { useHeroGlitch } from "./hooks/useHeroGlitch";
 import { useStatusDot } from "./hooks/useStatusDot";
@@ -18,11 +21,14 @@ import { Navbar } from "./components/Navbar";
 import { EnrollModal } from "./components/EnrollModal";
 
 export default function Home() {
+  const router = useRouter();
   const [statusLine, setStatusLine] = useState(STATUS_LINES[0].text);
   const [bottomLine, setBottomLine] = useState(BOTTOM_LINES[0].text);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   useEffect(() => {
     setStatusLine(pickWeighted(STATUS_LINES).text);
     setBottomLine(pickWeighted(BOTTOM_LINES).text);
+    setIsLoggedIn(!!getCurrentMember());
   }, []);
 
   const headlineRef = useRef<HTMLHeadingElement>(null);
@@ -69,6 +75,8 @@ export default function Home() {
           sent={sent}
           setSent={setSent}
           onOpen={(email) => { setCapturedEmail(email); setEnrollOpen(true); }}
+          isLoggedIn={isLoggedIn}
+          onTransit={() => router.push("/profile")}
         />
       </main>
 
