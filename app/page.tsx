@@ -19,6 +19,7 @@ import { GateForm } from "./components/GateForm";
 import { WatchingCounter } from "./components/WatchingCounter";
 import { Navbar } from "./components/Navbar";
 import { EnrollModal } from "./components/EnrollModal";
+import { LoginModal } from "./components/LoginModal";
 
 export default function Home() {
   const router = useRouter();
@@ -41,6 +42,7 @@ export default function Home() {
   const emailRef = useRef<HTMLInputElement>(null);
   const [sent, setSent] = useState(false);
   const [enrollOpen, setEnrollOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [capturedEmail, setCapturedEmail] = useState("");
 
   useBootReveal({ scanRef, coverRef, headlineRef, statusRef, redactedRef, gateRef });
@@ -85,6 +87,13 @@ export default function Home() {
         isOpen={enrollOpen}
         initialEmail={capturedEmail}
         onClose={() => setEnrollOpen(false)}
+        onSwitchToLogin={() => { setEnrollOpen(false); setLoginOpen(true); }}
+      />
+      <LoginModal
+        isOpen={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onSuccess={() => { setLoginOpen(false); router.push("/profile"); }}
+        onSwitchToRegister={() => { setLoginOpen(false); setEnrollOpen(true); }}
       />
     </>
   );

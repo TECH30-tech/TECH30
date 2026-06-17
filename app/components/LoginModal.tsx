@@ -9,9 +9,10 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  onSwitchToRegister?: () => void;
 }
 
-export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
+export function LoginModal({ isOpen, onClose, onSuccess, onSwitchToRegister }: Props) {
   const [email, setEmail] = useState("");
   const [err, setErr] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,7 +104,13 @@ export function LoginModal({ isOpen, onClose, onSuccess }: Props) {
           </div>
           <div className="sz-enroll-nav">
             <button className="sz-enroll-back sz-hide">← BACK</button>
-            <div className="sz-enroll-hint">SIGNAL AUTHENTICATION</div>
+            {onSwitchToRegister ? (
+              <button className="sz-enroll-switch" onClick={onSwitchToRegister}>
+                New frequency (reister)&nbsp;→
+              </button>
+            ) : (
+              <div className="sz-enroll-hint">SIGNAL AUTHENTICATION</div>
+            )}
           </div>
         </div>
       </div>

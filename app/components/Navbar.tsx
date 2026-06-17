@@ -299,11 +299,13 @@ export function Navbar({ onRegisterClick }: Props) {
         isOpen={loginOpen}
         onClose={() => setLoginOpen(false)}
         onSuccess={handleLoginSuccess}
+        onSwitchToRegister={() => { setLoginOpen(false); setRegisterOpen(true); }}
       />
       {!onRegisterClick && (
         <EnrollModal
           isOpen={registerOpen}
           onClose={() => setRegisterOpen(false)}
+          onSwitchToLogin={() => { setRegisterOpen(false); setLoginOpen(true); }}
         />
       )}
     </>

@@ -322,6 +322,16 @@ body.modal-open main {
 .sz-enroll-back:hover { color: #e9e7e0; }
 .sz-enroll-back.sz-hide { visibility: hidden; }
 .sz-enroll-hint { font-size: 9px; letter-spacing: 0.18em; color: rgba(233,231,224,0.25); font-family: var(--font-mono); }
+.sz-enroll-switch {
+  background: transparent; border: none; border-bottom: 1px solid transparent;
+  color: rgba(233,231,224,0.38); font-family: var(--font-mono); font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase; cursor: none;
+  transition: color 0.18s ease, border-color 0.18s ease; padding-bottom: 1px;
+}
+.sz-enroll-switch:hover {
+  color: rgba(233,231,224,0.82);
+  border-color: rgba(233,231,224,0.28);
+}
 
 /* ===== PROFILE PAGE ===== */
 .sz-wrap {

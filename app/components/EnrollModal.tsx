@@ -11,6 +11,7 @@ interface Props {
   isOpen: boolean;
   initialEmail?: string;
   onClose: () => void;
+  onSwitchToLogin?: () => void;
 }
 
 type StepKey = "name" | "email" | "branch" | "year" | "role";
@@ -41,7 +42,7 @@ const STEPS: Step[] = [
   { key: "role",   kind: "choice", opts: ["WEB DEV","ANDROID","CYBERSEC","UI/UX","ML/AI","GAME DEV","CLOUD","OTHER"], kicker: "Declare your role", last: true },
 ];
 
-export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
+export function EnrollModal({ isOpen, initialEmail = "", onClose, onSwitchToLogin }: Props) {
   const router = useRouter();
   const [cur, setCur] = useState(0);
   const [data, setData] = useState<Data>({ name: "", email: initialEmail, branch: "", year: "", role: "" });
@@ -252,7 +253,13 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose }: Props) {
             >
               ← BACK
             </button>
-            <div className="sz-enroll-hint">CHANNEL OPEN · DO NOT BROADCAST</div>
+            {onSwitchToLogin ? (
+              <button className="sz-enroll-switch" onClick={onSwitchToLogin}>
+                Returning node (Login)&nbsp;→
+              </button>
+            ) : (
+              <div className="sz-enroll-hint">CHANNEL OPEN · DO NOT BROADCAST</div>
+            )}
           </div>
         </div>
       </div>
