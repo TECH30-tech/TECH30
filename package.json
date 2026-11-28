@@ -1,0 +1,20 @@
+{
+  "name": "tech30",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "install:all": "npm --prefix backend_api install && npm --prefix socializ-teaser install",
+    "dev": "concurrently -n api,web -c blue,green \"npm --prefix backend_api run dev -- -p 4000\" \"npm --prefix socializ-teaser run dev -- -p 3000\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github-pop:TECH30-tech/TECH30.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}
