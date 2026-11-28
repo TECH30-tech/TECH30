@@ -9,7 +9,7 @@ import { extractInitials } from "../lib/utils";
 import { useNavGlField } from "../hooks/useNavGlField";
 import { GoogleSignIn } from "./GoogleSignIn";
 
-export function Navbar() {
+export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [initials, setInitials] = useState("··");
@@ -268,6 +268,15 @@ export function Navbar() {
               >
                 View Credential <span>{isProfile ? "●" : "↗"}</span>
               </a>
+              {isAdmin && (
+                <a
+                  href="/admin"
+                  className="t30-dd-link"
+                  onClick={() => setDropOpen(false)}
+                >
+                  Admin <span>↗</span>
+                </a>
+              )}
               <button className="t30-dd-lock">
                 Settings <span>LOCKED</span>
               </button>

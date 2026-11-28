@@ -57,7 +57,7 @@ function Val({ children }: { children: React.ReactNode }) {
   return <span style={{ animation: "t30-fadein 0.3s ease forwards" }}>{children}</span>;
 }
 
-export default function ProfileClient() {
+export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const hashSigilRef = useRef<boolean[]>([]);
@@ -345,7 +345,7 @@ export default function ProfileClient() {
         </div>
       ))}
 
-      <Navbar />
+      <Navbar isAdmin={isAdmin} />
 
       <main className="t30-wrap">
         {/* membership card */}
