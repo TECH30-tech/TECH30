@@ -21,6 +21,7 @@ model Profile {
   email         String    @unique
   branch        String?
   year          Int?
+  role          String?
   interests     String[]  @default([])
   avatarUrl     String?   @map("avatar_url")
   membershipId  String?   @unique @map("membership_id")
