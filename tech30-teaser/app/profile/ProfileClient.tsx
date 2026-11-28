@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useScramble } from "../hooks/useScramble";
 import { genIdentity } from "../lib/identity";
-import { updateMemberSigil } from "../lib/auth";
+import { getCurrentMember, updateMemberSigil } from "../lib/auth";
 import { formatIssuedDate } from "../lib/utils";
 import { drawCard } from "../lib/canvas";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "../lib/constants";
@@ -64,7 +64,7 @@ export default function ProfileClient() {
   useEffect(() => {
     let M: Member = SAMPLE;
     try {
-      const stored = JSON.parse(localStorage.getItem("socializz_member") || "null");
+      const stored = getCurrentMember();
       if (stored?.name) M = stored;
     } catch {}
 

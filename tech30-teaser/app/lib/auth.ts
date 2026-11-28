@@ -11,8 +11,22 @@ export interface Member {
   customSigil?: boolean[];
 }
 
-const CURRENT_KEY = "socializz_member";
-const ALL_KEY = "socializz_members";
+const CURRENT_KEY = "tech30_member";
+const ALL_KEY = "tech30_members";
+const LEGACY_CURRENT_KEY = "socializz_member";
+const LEGACY_ALL_KEY = "socializz_members";
+
+function migrateStorageKey(newKey: string, oldKey: string): void {
+  try {
+    if (!localStorage.getItem(newKey)) {
+      const legacy = localStorage.getItem(oldKey);
+      if (legacy !== null) {
+        localStorage.setItem(newKey, legacy);
+        localStorage.removeItem(oldKey);
+      }
+    }
+  } catch {}
+}
 
 function isMember(v: unknown): v is Member {
   if (typeof v !== "object" || v === null) return false;
@@ -32,6 +46,7 @@ function isMember(v: unknown): v is Member {
 
 export function getCurrentMember(): Member | null {
   try {
+    migrateStorageKey(CURRENT_KEY, LEGACY_CURRENT_KEY);
     const parsed = JSON.parse(localStorage.getItem(CURRENT_KEY) || "null");
     return isMember(parsed) ? parsed : null;
   } catch {
@@ -53,6 +68,7 @@ export function logout(): void {
 
 export function getAllMembers(): Member[] {
   try {
+    migrateStorageKey(ALL_KEY, LEGACY_ALL_KEY);
     const parsed = JSON.parse(localStorage.getItem(ALL_KEY) || "[]");
     return Array.isArray(parsed) ? parsed.filter(isMember) : [];
   } catch {
