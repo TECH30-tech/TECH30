@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsAdmin, getIsOwner } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
@@ -27,7 +27,11 @@ export default async function AdminPage() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user || !(await getIsAdmin(user.id))) {
+  if (!user) {
+    redirect("/login");
+  }
+
+  if (!(await getIsAdmin(user.id))) {
     notFound();
   }
 

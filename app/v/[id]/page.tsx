@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { MemberStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "@/lib/constants";
+import { FaintBackdrop } from "@/app/components/FaintBackdrop";
 import CopyLink from "./CopyLink";
+import { ProfileShell } from "./ProfileShell";
 
 const MEMBER_ID_RE = /^(T30|SLZ)-(\d{6}-[A-Z0-9]{5}|[A-Z0-9]{4}-\d{4})$/i;
 
@@ -79,18 +81,22 @@ export default async function PublicProfilePage({ params }: Props) {
   return (
     <main
       style={{
+        position: "relative",
+        zIndex: 10,
         minHeight: "100vh",
-        background: "#0a0a0a",
+        background: "transparent",
         color: "#e9e7e0",
         fontFamily: "var(--font-space-mono), ui-monospace, monospace",
       }}
     >
-      <div className="t30-wrap">
-        <div
-          className="t30-card t30-reveal"
-          style={{ "--d": "0.05s" } as React.CSSProperties}
-        >
-          <div className="t30-c-top">
+      <FaintBackdrop />
+      <ProfileShell>
+        <div className="t30-wrap">
+          <div
+            className="t30-card t30-reveal"
+            style={{ "--d": "0.05s" } as React.CSSProperties}
+          >
+            <div className="t30-c-top">
             <div className="t30-c-brand">TECH30</div>
             <div className="t30-c-status">
               {isProbationary ? (
@@ -216,6 +222,7 @@ export default async function PublicProfilePage({ params }: Props) {
           </div>
         </div>
       </div>
+    </ProfileShell>
     </main>
   );
 }

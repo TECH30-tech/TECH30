@@ -55,6 +55,13 @@ body {
   100% { transform: translate(1%, -1.5%); }
 }
 
+@keyframes snowFall {
+  0%   { transform: translate3d(0, -10vh, 0); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translate3d(var(--snow-drift, 0), 110vh, 0); opacity: 0; }
+}
+
 @keyframes scanDown {
   0%   { top: 0;    opacity: 0; }
   7%   { opacity: 0.95; }
@@ -104,6 +111,8 @@ body {
   .t30-noising { filter: none !important; }
   .t30-enroll-kicker, .t30-enroll-chips { animation: none; opacity: 1; }
   .t30-enroll-field { animation: none; opacity: 1; }
+  .t30-snow { display: none; }
+  .t30-grain { animation: none; }
 }
 
 @keyframes redRipple {
@@ -701,4 +710,21 @@ body.modal-open main {
   .t30-enroll .t30-sig-save,
   .t30-enroll .t30-enroll-back,
   .t30-enroll .t30-enroll-x { cursor: auto; }
+}
+
+/* members directory hover states — classes are needed because the page is a
+   server component and cannot pass mouse-event handlers to <Link>. */
+.t30-member-row:hover {
+  border-color: rgba(233,231,224,0.3) !important;
+  background: rgba(233,231,224,0.03) !important;
+}
+.t30-btn-ghost:hover {
+  border-color: rgba(233,231,224,0.5) !important;
+}
+.t30-filter-chip:hover {
+  border-color: rgba(233,231,224,0.5) !important;
+  opacity: 1 !important;
+}
+.t30-filter-chip-active:hover {
+  border-color: rgba(126,200,227,0.8) !important;
 }

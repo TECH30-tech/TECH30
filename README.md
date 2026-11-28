@@ -33,4 +33,5 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Notes
 
 - The membership card (`app/profile/ProfileClient.tsx`, `app/lib/canvas.ts`, `app/lib/sigils.ts`, `SigilEditor`) is intentionally unchanged.
+- One-off manual SQL lives in `prisma/manual/` (e.g. `2026-rebrand-slug.sql` for the hidden communities table). Run these by hand in the Supabase SQL editor when needed; do not convert them to Prisma migrations.
 - Archived the old backend UI in `_archive/`; delete that folder when you are sure you no longer need it.
