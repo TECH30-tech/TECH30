@@ -1,0 +1,313 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
+import gsap from "gsap";
+import { getCurrentMember, logout } from "../lib/auth";
+import { extractInitials } from "../lib/utils";
+import { useNavGlField } from "../hooks/useNavGlField";
+import { LoginModal } from "./LoginModal";
+import { EnrollModal } from "./EnrollModal";
+
+interface Props {
+  onRegisterClick?: () => void;
+}
+
+export function Navbar({ onRegisterClick }: Props) {
+  const pathname = usePathname();
+  const [initials, setInitials] = useState("··");
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [dropOpen, setDropOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const dropRef = useRef<HTMLDivElement>(null);
+  const turbRef = useRef<SVGFETurbulenceElement>(null);
+  const dispRef = useRef<SVGFEDisplacementMapElement>(null);
+  const noiseAnimRef = useRef<number>(0);
+  const noiseStateRef = useRef({ scale: 0, phase: 0, active: false });
+  const activeTabRef = useRef<HTMLElement | null>(null);
+
+  const { canvasRef, onMouseMove, onMouseLeave } = useNavGlField();
+
+  function readAuth() {
+    const m = getCurrentMember();
+    if (m?.name) {
+      setInitials(extractInitials(m.name));
+      setIsLoggedIn(true);
+    } else {
+      setInitials("··");
+      setIsLoggedIn(false);
+    }
+  }
+
+  useEffect(() => { readAuth(); }, []);
+  useEffect(() => { setMounted(true); }, []);
+
+  // SVG turbulence noise burst for locked tabs
+  const startNoiseBurst = (el: HTMLElement) => {
+    if (activeTabRef.current && activeTabRef.current !== el) {
+      activeTabRef.current.classList.remove("sz-noising");
+    }
+    activeTabRef.current = el;
+    el.classList.add("sz-noising");
+
+    const state = noiseStateRef.current;
+    state.active = true;
+    state.scale = 0;
+    state.phase = 0;
+    cancelAnimationFrame(noiseAnimRef.current);
+
+    const step = () => {
+      if (!state.active) return;
+      state.phase += 0.055;
+      state.scale =
+        state.scale < 13
+          ? Math.min(13, state.scale + 2.8)
+          : 7 + Math.sin(state.phase * 3.1) * 3;
+      const freq = 0.55 + Math.sin(state.phase * 1.7) * 0.18;
+      turbRef.current?.setAttribute("baseFrequency", `${freq.toFixed(3)} ${(freq * 0.85).toFixed(3)}`);
+      dispRef.current?.setAttribute("scale", state.scale.toFixed(1));
+      noiseAnimRef.current = requestAnimationFrame(step);
+    };
+    noiseAnimRef.current = requestAnimationFrame(step);
+  };
+
+  const stopNoiseBurst = (el: HTMLElement) => {
+    const state = noiseStateRef.current;
+    state.active = false;
+    cancelAnimationFrame(noiseAnimRef.current);
+
+    const decay = () => {
+      state.scale *= 0.74;
+      if (state.scale > 0.4) {
+        dispRef.current?.setAttribute("scale", state.scale.toFixed(1));
+        noiseAnimRef.current = requestAnimationFrame(decay);
+      } else {
+        dispRef.current?.setAttribute("scale", "0");
+        el.classList.remove("sz-noising");
+        activeTabRef.current = null;
+      }
+    };
+    noiseAnimRef.current = requestAnimationFrame(decay);
+  };
+
+  // GSAP dropdown open/close
+  useEffect(() => {
+    const el = dropRef.current;
+    if (!el) return;
+
+    if (dropOpen) {
+      gsap.killTweensOf(el);
+      gsap.set(el, { display: "flex" });
+      gsap.fromTo(
+        el,
+        { opacity: 0, y: -6, scaleY: 0.92, transformOrigin: "top right" },
+        { opacity: 1, y: 0, scaleY: 1, duration: 0.26, ease: "power3.out" }
+      );
+    } else {
+      if (el.style.display === "none") return;
+      gsap.killTweensOf(el);
+      gsap.to(el, {
+        opacity: 0,
+        y: -4,
+        scaleY: 0.95,
+        transformOrigin: "top right",
+        duration: 0.15,
+        ease: "power2.in",
+        onComplete: () => gsap.set(el, { display: "none" }),
+      });
+    }
+  }, [dropOpen]);
+
+  // Outside click
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (
+        wrapRef.current && !wrapRef.current.contains(e.target as Node) &&
+        dropRef.current && !dropRef.current.contains(e.target as Node)
+      ) {
+        setDropOpen(false);
+      }
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+
+  function handleSignOut() {
+    logout();
+    setInitials("··");
+    setIsLoggedIn(false);
+    setDropOpen(false);
+    window.location.href = "/";
+  }
+
+  function handleRegister() {
+    setDropOpen(false);
+    if (onRegisterClick) onRegisterClick();
+    else setRegisterOpen(true);
+  }
+
+  function handleLogin() {
+    setDropOpen(false);
+    setLoginOpen(true);
+  }
+
+  function handleLoginSuccess() {
+    setLoginOpen(false);
+    window.location.href = "/profile";
+  }
+
+  const isProfile = pathname === "/profile";
+
+  return (
+    <>
+      {/* SVG filter defs for noise burst on locked tabs */}
+      <svg width="0" height="0" aria-hidden style={{ position: "absolute", overflow: "hidden" }}>
+        <defs>
+          <filter id="sz-static" x="-15%" y="-15%" width="130%" height="130%">
+            <feTurbulence
+              ref={turbRef}
+              type="turbulence"
+              baseFrequency="0.55 0.47"
+              numOctaves="3"
+              seed="7"
+              result="turbulence"
+            />
+            <feDisplacementMap
+              ref={dispRef}
+              in="SourceGraphic"
+              in2="turbulence"
+              scale="0"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+
+      <nav
+        className="sz-nav"
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
+      >
+        {/* WebGL electromagnetic field — cursor-reactive amber glow */}
+        <canvas ref={canvasRef} className="sz-nav-canvas" aria-hidden />
+
+        <div className="sz-nav-tabs">
+          <a className="sz-nav-tab sz-brand sz-active" href="/">
+            <span className="sz-nav-brandsig" />
+            SOCIALIZ
+          </a>
+          <button
+            className="sz-nav-tab sz-locked"
+            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+          >
+            Global L.<span className="sz-lock" />
+            <span className="sz-tip">ACCESS LOCKED</span>
+          </button>
+          <button
+            className="sz-nav-tab sz-locked"
+            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+          >
+            Hall of Fame<span className="sz-lock" />
+            <span className="sz-tip">ACCESS LOCKED</span>
+          </button>
+          <button
+            className="sz-nav-tab sz-locked"
+            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+          >
+            Community<span className="sz-lock" />
+            <span className="sz-tip">ACCESS LOCKED</span>
+          </button>
+          <button
+            className="sz-nav-tab sz-locked"
+            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+          >
+            Tech30<span className="sz-lock" />
+            <span className="sz-tip">ACCESS LOCKED</span>
+          </button>
+          <button
+            className="sz-nav-tab sz-locked"
+            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+          >
+            Games<span className="sz-lock" />
+            <span className="sz-tip">ACCESS LOCKED</span>
+          </button>
+        </div>
+
+        <div className="sz-nav-right">
+          <div className="sz-nav-prof-wrap" ref={wrapRef}>
+            <button
+              className="sz-nav-prof"
+              aria-label="profile"
+              onClick={() => setDropOpen((v) => !v)}
+            >
+              <span>{initials}</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {mounted && createPortal(
+        <div ref={dropRef} className="sz-nav-drop" style={{ display: "none" }}>
+          <div className="sz-dd-head">NODE STATUS</div>
+          {isLoggedIn ? (
+            <>
+              <a
+                href="/profile"
+                className={`sz-dd-link${isProfile ? " sz-dd-active" : ""}`}
+                onClick={() => setDropOpen(false)}
+              >
+                View Credential <span>{isProfile ? "●" : "↗"}</span>
+              </a>
+              <button className="sz-dd-lock">
+                Settings <span>LOCKED</span>
+              </button>
+              <button className="sz-dd-lock">
+                Preferences <span>LOCKED</span>
+              </button>
+              <button onClick={handleSignOut}>
+                Sign Out <span>↩</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="sz-dd-lock">
+                View Credential <span>LOCKED</span>
+              </button>
+              <button onClick={handleRegister}>
+                Register <span>→</span>
+              </button>
+              <button onClick={handleLogin}>
+                Login <span>→</span>
+              </button>
+            </>
+          )}
+        </div>,
+        document.body
+      )}
+
+      <LoginModal
+        isOpen={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onSuccess={handleLoginSuccess}
+        onSwitchToRegister={() => { setLoginOpen(false); setRegisterOpen(true); }}
+      />
+      {!onRegisterClick && (
+        <EnrollModal
+          isOpen={registerOpen}
+          onClose={() => setRegisterOpen(false)}
+          onSwitchToLogin={() => { setRegisterOpen(false); setLoginOpen(true); }}
+        />
+      )}
+    </>
+  );
+}
