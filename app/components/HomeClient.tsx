@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useBootReveal } from "../hooks/useBootReveal";
@@ -15,6 +15,8 @@ import { StatusBar } from "./StatusBar";
 import { RedactedBars } from "./RedactedBars";
 import { GateForm } from "./GateForm";
 import { WatchingCounter } from "./WatchingCounter";
+import { HOME_COPY, type HomePhase } from "../lib/homeContent";
+import { pickWeighted } from "../lib/utils";
 
 interface HomeClientProps {
   statusLine: string;
@@ -23,7 +25,23 @@ interface HomeClientProps {
 
 export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
   const router = useRouter();
+  const [phase, setPhase] = useState<HomePhase>("lost");
+  const [lines, setLines] = useState(() => ({
+    lost: { status: statusLine, bottom: bottomLine },
+    live: { status: HOME_COPY.live.statusLines[0].text, bottom: HOME_COPY.live.bottomLines[0].text },
+  }));
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const showLive = useCallback(() => setPhase("live"), []);
+
+  // Random picks run after mount so the server and client first renders match
+  useEffect(() => {
+    const pick = ({ statusLines, bottomLines }: typeof HOME_COPY.lost) => ({
+      status: pickWeighted(statusLines).text,
+      bottom: pickWeighted(bottomLines).text,
+    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLines({ lost: pick(HOME_COPY.lost), live: pick(HOME_COPY.live) });
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -50,7 +68,7 @@ export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
   const watchCountRef = useRef<HTMLSpanElement>(null);
 
   useBootReveal({ scanRef, coverRef, headlineRef, statusRef, redactedRef, gateRef });
-  useHeroGlitch(headlineRef);
+  useHeroGlitch(headlineRef, showLive);
   useStatusDot();
   useWatchCounter(watchCountRef);
 
@@ -58,7 +76,7 @@ export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
     <>
       <BackgroundLayers coverRef={coverRef} scanRef={scanRef} />
       <CornerBrackets />
-      <PageLabels bottomLine={bottomLine} />
+      <PageLabels kicker={HOME_COPY[phase].kicker} bottomLine={lines[phase].bottom} />
 
       <main style={{
         position: "relative",
@@ -71,16 +89,20 @@ export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
         textAlign: "center",
         padding: "120px 24px",
       }}>
-        <Headline headlineRef={headlineRef} />
-        <StatusBar statusRef={statusRef} statusLine={statusLine} />
+        <Headline headlineRef={headlineRef} lines={HOME_COPY[phase].headline} />
+        <p className="sr-only" aria-live="polite">
+          {phase === "live" ? HOME_COPY.liveAnnouncement : ""}
+        </p>
+        <StatusBar statusRef={statusRef} statusLine={lines[phase].status} />
         <RedactedBars redactedRef={redactedRef} />
         <GateForm
           gateRef={gateRef}
           isLoggedIn={isLoggedIn}
           onTransit={() => router.push("/profile")}
         />
-        <WatchingCounter watchCountRef={watchCountRef} />
       </main>
+
+      <WatchingCounter watchCountRef={watchCountRef} />
     </>
   );
 }
