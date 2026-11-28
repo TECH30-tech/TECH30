@@ -15,18 +15,35 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+enum MemberStatus {
+  pending
+  probationary
+  member
+
+  @@map("member_status")
+}
+
 model Profile {
-  id            String    @id @db.Uuid
-  name          String?
-  email         String    @unique
-  branch        String?
-  year          Int?
-  role          String?
-  interests     String[]  @default([])
-  avatarUrl     String?   @map("avatar_url")
-  membershipId  String?   @unique @map("membership_id")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String       @id @db.Uuid
+  name             String?
+  email            String       @unique
+  branch           String?
+  year             Int?
+  role             String?
+  interests        String[]     @default([])
+  avatarUrl        String?      @map("avatar_url")
+  memberId         String?      @unique @map("membership_id")
+  cohort           Int?
+  headline         String?
+  bio              String?
+  links            String[]     @default([])
+  customSigil      Boolean[]    @default([]) @map("custom_sigil")
+  status           MemberStatus @default(pending)
+  isAdmin          Boolean      @default(false) @map("is_admin")
+  statusChangedAt  DateTime?    @map("status_changed_at") @db.Timestamptz(6)
+  statusChangedBy  String?      @map("status_changed_by") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships   CommunityMember[]
   activityLogs  ActivityLog[]
@@ -35,6 +52,7 @@ model Profile {
   applications  Application[]
   tickets       Ticket[]
 
+  @@index([status])
   @@map("profiles")
 }
 

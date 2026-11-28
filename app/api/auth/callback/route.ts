@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
+import { allocateMemberId } from '@/lib/member-id';
 import { logger } from '@/lib/logger';
 
 // Only allow same-origin relative redirects. Reject absolute URLs and
@@ -58,20 +59,26 @@ export async function GET(request: NextRequest) {
   let profile;
   try {
     const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const fullName =
+      (typeof metadata.full_name === 'string' && metadata.full_name) ||
+      (typeof metadata.name === 'string' && metadata.name) ||
+      null;
     profile = await prisma.profile.upsert({
       where: { id: user.id },
       update: {},
       create: {
         id: user.id,
         email: user.email ?? '',
-        name:
-          (typeof metadata.full_name === 'string' && metadata.full_name) ||
-          (typeof metadata.name === 'string' && metadata.name) ||
-          null,
+        name: fullName,
         avatarUrl:
           typeof metadata.avatar_url === 'string' ? metadata.avatar_url : null,
+        cohort: new Date().getFullYear(),
       },
     });
+
+    // Allocate the public member id once, immediately. Safe to call on every
+    // sign-in: it returns the existing id if one is already set.
+    await allocateMemberId(user.id);
   } catch (err) {
     logger.error('profile_upsert_failed', {
       userId: user.id,

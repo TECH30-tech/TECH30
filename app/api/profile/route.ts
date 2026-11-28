@@ -15,9 +15,9 @@ export const GET = defineRoute(
 
     const communities = profile.memberships.map((m) => m.community);
 
-    const membership: MembershipCard | null = profile.membershipId
+    const membership: MembershipCard | null = profile.memberId
       ? {
-          membership_id: profile.membershipId,
+          membership_id: profile.memberId,
           name: profile.name ?? user!.email ?? 'Member',
           branch: profile.branch,
           year: profile.year,
@@ -38,7 +38,14 @@ export const GET = defineRoute(
         role: profile.role,
         interests: profile.interests,
         avatar_url: profile.avatarUrl,
-        membership_id: profile.membershipId,
+        membership_id: profile.memberId,
+        cohort: profile.cohort,
+        headline: profile.headline,
+        bio: profile.bio,
+        links: profile.links,
+        custom_sigil: profile.customSigil,
+        status: profile.status,
+        is_admin: profile.isAdmin,
         created_at: profile.createdAt.toISOString(),
         updated_at: profile.updatedAt.toISOString(),
       },
@@ -60,7 +67,12 @@ export const PATCH = defineRoute(
         name: input.name,
         branch: input.branch ?? null,
         year: input.year ?? null,
+        role: input.role ?? null,
         interests: input.interests ?? [],
+        headline: input.headline ?? null,
+        bio: input.bio ?? null,
+        links: input.links ?? [],
+        customSigil: input.custom_sigil ?? [],
       },
     });
 
@@ -73,7 +85,14 @@ export const PATCH = defineRoute(
       role: updated.role,
       interests: updated.interests,
       avatar_url: updated.avatarUrl,
-      membership_id: updated.membershipId,
+      membership_id: updated.memberId,
+      cohort: updated.cohort,
+      headline: updated.headline,
+      bio: updated.bio,
+      links: updated.links,
+      custom_sigil: updated.customSigil,
+      status: updated.status,
+      is_admin: updated.isAdmin,
       created_at: updated.createdAt.toISOString(),
       updated_at: updated.updatedAt.toISOString(),
     };

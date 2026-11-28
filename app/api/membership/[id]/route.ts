@@ -4,19 +4,20 @@ import { defineRoute, notFound } from '@/lib/http';
 import type { MembershipCard } from '@/types/membership';
 
 const paramsSchema = z.object({
-  id: z.string().regex(/^(T30|SLZ)-\d{6}-[A-Z0-9]{5}$/i, 'Invalid membership id'),
+  // Supports the legacy T30-YYYYMM-NNNNN ids and the current T30-XXXX-NNNN format.
+  id: z.string().regex(/^(T30|SLZ)-(\d{6}-[A-Z0-9]{5}|[A-Z0-9]{4}-\d{4})$/i, 'Invalid membership id'),
 });
 
 export const GET = defineRoute<MembershipCard, z.infer<typeof paramsSchema>>(
   async ({ params }) => {
     const profile = await prisma.profile.findUnique({
-      where: { membershipId: params.id },
+      where: { memberId: params.id },
       include: { memberships: { include: { community: true } } },
     });
     if (!profile) notFound('Membership card not found');
 
     return {
-      membership_id: profile.membershipId ?? '',
+      membership_id: profile.memberId ?? '',
       name: profile.name ?? 'Member',
       branch: profile.branch,
       year: profile.year,
