@@ -4,4 +4,6 @@ node_modules
 .env.*
 !.env.example
 !.env.local.example
+*.tsbuildinfo
+.opencode/
 .DS_Store
