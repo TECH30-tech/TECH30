@@ -38,8 +38,9 @@ model Profile {
   bio              String?
   links            String[]     @default([])
   customSigil      Boolean[]    @default([]) @map("custom_sigil")
-  status           MemberStatus @default(pending)
+  status           MemberStatus @default(probationary)
   isAdmin          Boolean      @default(false) @map("is_admin")
+  isOwner          Boolean      @default(false) @map("is_owner")
   statusChangedAt  DateTime?    @map("status_changed_at") @db.Timestamptz(6)
   statusChangedBy  String?      @map("status_changed_by") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
