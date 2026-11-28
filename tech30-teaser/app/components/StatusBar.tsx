@@ -17,7 +17,7 @@ export function StatusBar({ statusRef, statusLine }: Props) {
         fontSize: 12,
         letterSpacing: "0.22em",
         textTransform: "uppercase",
-        color: "rgba(240,237,230,0.35)",
+        color: "rgba(240,237,230,0.62)",
         clipPath: "inset(0 100% 0 0)",
       }}
     >

@@ -1,4 +1,5 @@
 import { RefObject } from "react";
+import { HEADLINE } from "../lib/homeContent";
 
 interface Props {
   headlineRef: RefObject<HTMLHeadingElement | null>;
@@ -10,6 +11,7 @@ export function Headline({ headlineRef }: Props) {
       ref={headlineRef}
       id="headline"
       className="headline"
+      aria-label={HEADLINE.live.join(" ")}
       style={{
         position: "relative",
         fontFamily: "'Anton', sans-serif",
@@ -22,8 +24,8 @@ export function Headline({ headlineRef }: Props) {
         maxWidth: "14ch",
       }}
     >
-      <span className="ln headline-l1" data-text="LOST IN" style={{ height: 180, fontSize: 198 }}>LOST IN</span>
-      <span className="ln" data-text="TRANSMISSION">TRANSMISSION</span>
+      <span className="ln headline-l1" data-text={HEADLINE.live[0]} style={{ height: 180, fontSize: 198 }}>{HEADLINE.live[0]}</span>{" "}
+      <span className="ln" data-text={HEADLINE.live[1]}>{HEADLINE.live[1]}</span>
     </h1>
   );
 }

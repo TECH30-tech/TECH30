@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Anton, Space_Mono } from "next/font/google";
 import "./globals.css";
+import { META } from "./lib/homeContent";
 import Cursor from "@/components/Cursor";
 
 const anton = Anton({
@@ -19,18 +20,18 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "—— // ENCRYPTED FEED",
-  description: "TECH30 — encrypted signal feed and early-access member portal.",
+  title: META.title,
+  description: META.description,
   openGraph: {
-    title: "TECH30 // ENCRYPTED FEED",
-    description: "TECH30 — encrypted signal feed and early-access member portal.",
-    siteName: "TECH30",
+    title: META.title,
+    description: META.description,
+    siteName: META.siteName,
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "TECH30 // ENCRYPTED FEED",
-    description: "TECH30 — encrypted signal feed and early-access member portal.",
+    title: META.title,
+    description: META.description,
   },
 };
 

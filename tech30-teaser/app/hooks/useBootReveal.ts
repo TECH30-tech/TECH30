@@ -34,7 +34,7 @@ export function useBootReveal({
       if (prefersReducedMotion()) {
         gsap.set(cover, { display: "none" });
         gsap.set(
-          [status, ...redacted.querySelectorAll("span"), ...gate.querySelectorAll(".gate-kicker")],
+          [status, ...redacted.querySelectorAll("span")],
           { clipPath: "none" }
         );
         return;
@@ -85,25 +85,13 @@ export function useBootReveal({
         });
       });
 
-      /* gate kicker wipe */
-      const kicker = gate.querySelector<HTMLElement>(".gate-kicker");
-      const form = gate.querySelector<HTMLElement>("form");
-      if (kicker) {
-        tl.fromTo(
-          kicker,
-          { clipPath: "inset(0 100% 0 0)" },
-          { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "power2.inOut" },
-          1.18
-        );
-      }
-      if (form) {
-        tl.fromTo(
-          form,
-          { scaleY: 0.04, opacity: 0, transformOrigin: "center" },
-          { scaleY: 1, opacity: 1, duration: 0.6, ease: "power2.out" },
-          1.42
-        );
-      }
+      /* CTA open */
+      tl.fromTo(
+        gate,
+        { scaleY: 0.04, opacity: 0, transformOrigin: "center" },
+        { scaleY: 1, opacity: 1, duration: 0.6, ease: "power2.out" },
+        1.42
+      );
     });
 
     return () => ctx.revert();

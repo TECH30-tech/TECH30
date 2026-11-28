@@ -1,6 +1,7 @@
 import { useEffect, RefObject } from "react";
 import gsap from "gsap";
 import { prefersReducedMotion, randomRange, jitter } from "../lib/utils";
+import { HEADLINE } from "../lib/homeContent";
 
 export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>) {
   useEffect(() => {
@@ -9,6 +10,17 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
     if (prefersReducedMotion()) return;
 
     const lines = Array.from(headline.querySelectorAll<HTMLElement>(".ln"));
+
+    // Replaces only the text node, so glitch layers survive
+    const setLineText = (ln: HTMLElement, text: string) => {
+      for (const node of Array.from(ln.childNodes)) {
+        if (node.nodeType === 3) { node.textContent = text; break; }
+      }
+      ln.setAttribute("data-text", text);
+    };
+
+    // Server HTML holds the live copy; start from the old copy while the boot cover still hides it
+    lines.forEach((ln, i) => setLineText(ln, HEADLINE.from[i]));
 
     const layersA: HTMLElement[] = [];
     const layersB: HTMLElement[] = [];
@@ -101,13 +113,10 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       return fireBlip(intensity);
     }
 
-    const originalTexts = ["LOST IN", "TRANSMISSION"];
-    const transitionedTexts = ["TECH30", "COMING SOON"];
-    let isTransitioned = false;
     let transitioning = false;
 
     // ── Generic text transition: three-phase mega glitch swaps displayed text
-    function fireTextTransition(newTexts: string[], onComplete?: () => void) {
+    function fireTextTransition(newTexts: readonly string[], onComplete?: () => void) {
       const tl = gsap.timeline({ onComplete });
 
       const addChromatic = (at: number, dx: number, opTarget: number, hold: number) => {
@@ -169,10 +178,7 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       // ── TEXT SWAP at peak darkness (t=0.38s)
       tl.call(() => {
         lines.forEach((ln, i) => {
-          for (const node of Array.from(ln.childNodes)) {
-            if (node.nodeType === 3) { node.textContent = newTexts[i]; break; }
-          }
-          ln.setAttribute("data-text", newTexts[i]);
+          setLineText(ln, newTexts[i]);
           layersA[i].textContent = newTexts[i];
           layersB[i].textContent = newTexts[i];
         });
@@ -211,18 +217,7 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
     function onEnter() {
       hovering = true;
       clearTimeout(ambientTimer);
-      if (isTransitioned && !transitioning) {
-        transitioning = true;
-        fireTextTransition(originalTexts, () => {
-          isTransitioned = false;
-          transitioning = false;
-          scheduleNext(); // hovering=true → fast interval
-        });
-        // extra glitch chaos alongside the transition
-        setTimeout(() => fireGlitch(2.6), 60);
-        setTimeout(() => fireGlitch(2.3), 130);
-        setTimeout(() => fireGlitch(2.8), 220);
-      } else if (!transitioning) {
+      if (!transitioning) {
         fireGlitch(1.5);
         setTimeout(() => fireGlitch(1.3), 75);
         setTimeout(() => fireGlitch(2.0), 160);
@@ -233,18 +228,11 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
     function onLeave() {
       hovering = false;
       clearTimeout(ambientTimer);
-      if (!isTransitioned && !transitioning) {
-        transitioning = true;
-        fireTextTransition(transitionedTexts, () => {
-          isTransitioned = true;
-          transitioning = false;
-          scheduleNext();
-        });
-      } else {
+      if (!transitioning) {
         gsap.set([...layersA, ...layersB], { opacity: 0, x: 0, clipPath: "none" });
         gsap.set(lines, { x: 0 });
-        scheduleNext();
       }
+      scheduleNext();
     }
 
     headline.addEventListener("mouseenter", onEnter);
@@ -263,17 +251,14 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       setTimeout(() => fireGlitch(2.0), jitter(160, 18));
     }, jitter(1100, 45));
 
-    // Mega transition — fires ~400ms after Burst 1 settles, morphs text to "TECH30 COMING SOON"
+    // Mega transition — fires ~400ms after Burst 1 settles, resolves once into the live headline
+    let megaTl: gsap.core.Timeline | undefined;
     const megaTimer = setTimeout(() => {
-      if (!transitioning) {
-        transitioning = true;
-        fireTextTransition(transitionedTexts, () => {
-          isTransitioned = true;
-          transitioning = false;
-          // if user is already hovering when this completes, immediately reverse
-          if (hovering) onEnter();
-        });
-      }
+      transitioning = true;
+      megaTl = fireTextTransition(HEADLINE.live, () => {
+        transitioning = false;
+        if (hovering) onEnter();
+      });
     }, jitter(1520, 40));
 
     // Burst 2 — 55% chance; fires ~2.15 s in (glitches the new text)
@@ -296,6 +281,9 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       headline.removeEventListener("mouseleave", onLeave);
       layersA.forEach((el) => el.remove());
       layersB.forEach((el) => el.remove());
+      megaTl?.kill();
+      gsap.set([headline, ...lines], { clearProps: "transform,opacity" });
+      lines.forEach((ln, i) => setLineText(ln, HEADLINE.live[i]));
     };
   }, []);
 }
