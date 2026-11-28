@@ -71,3 +71,9 @@ TECH30 is a new KIIT tech society. This repo turns its teaser site into a member
 - Decisions already made by the team: Google sign-in only; keep Prisma (do not migrate to Drizzle); users start `pending` and an admin approves them as `probationary` or `member`; both get profiles, with probationary listed separately; `/admin` is built LAST; resume auto-fill is optional and comes after everything else.
 - Brand tone (from `PRODUCT.md`): deliberate, underground, communal, dry and precise. No generic SaaS look.
 - Google's consent screen shows the Supabase project URL until the app is brand-verified or a Supabase custom domain is set; `/privacy` and `/terms` pages are required for verification.
+
+## Decisions by team
+
+- Public profile URL is /v/<memberId> (T30-XXXX-NNNN). There is no slug:
+  wherever MASTER_PROMPT.md says "slug", use memberId. The handle is computed
+  as <domain>/v/<memberId>, never stored.
