@@ -3,6 +3,20 @@ export interface SigilPattern {
   cells: boolean[];
 }
 
+// Deterministic 5x5 mirrored sigil from an identity hash.
+// Matches the default sigil derivation in ProfileClient.tsx.
+export function hashSigil(hash: number): boolean[] {
+  const cells: boolean[] = [];
+  const H = hash >>> 0;
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      const src = c < 3 ? c : 4 - c;
+      cells.push(((H >> (r * 3 + src)) & 1) === 1);
+    }
+  }
+  return cells;
+}
+
 const T = true, F = false;
 
 export const PREMADE_SIGILS: SigilPattern[] = [

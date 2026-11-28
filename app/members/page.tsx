@@ -9,6 +9,9 @@ import {
   type MemberFilters,
 } from "@/lib/members-queries";
 import { BRAND_HANDLE_PREFIX } from "@/lib/constants";
+import { SigilAvatar } from "@/app/components/SigilAvatar";
+import { hashSigil } from "@/app/lib/sigils";
+import { hashStr } from "@/app/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 60;
@@ -81,12 +84,14 @@ export default async function MembersPage({ searchParams }: Props) {
 
   const select = {
     name: true,
+    email: true,
     headline: true,
     role: true,
     branch: true,
     year: true,
     memberId: true,
     avatarUrl: true,
+    customSigil: true,
     status: true,
   };
 
@@ -301,12 +306,14 @@ function FilterRow({
 
 interface Row {
   name: string | null;
+  email: string;
   headline: string | null;
   role: string | null;
   branch: string | null;
   year: number | null;
   memberId: string | null;
   avatarUrl: string | null;
+  customSigil: boolean[];
   status: MemberStatus;
 }
 
@@ -372,14 +379,13 @@ function Section({
                   }}
                 />
               ) : (
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: "50%",
-                    background: "rgba(233,231,224,0.08)",
-                    border: "1px solid rgba(233,231,224,0.2)",
-                  }}
+                <SigilAvatar
+                  cells={
+                    p.customSigil.length === 25
+                      ? p.customSigil
+                      : hashSigil(hashStr(((p.name || p.email) + "|" + p.email).toLowerCase()))
+                  }
+                  title={p.name || "Member"}
                 />
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
