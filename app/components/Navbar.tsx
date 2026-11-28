@@ -161,6 +161,7 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
   }
 
   const isProfile = pathname === "/profile";
+  const isMembers = pathname === "/members";
 
   return (
     <>
@@ -200,6 +201,12 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
           <Link className="t30-nav-tab t30-brand t30-active" href="/">
             <span className="t30-nav-brandsig" />
             TECH30
+          </Link>
+          <Link
+            className={`t30-nav-tab${isMembers ? " t30-active" : ""}`}
+            href="/members"
+          >
+            Members
           </Link>
           <button
             className="t30-nav-tab t30-locked"

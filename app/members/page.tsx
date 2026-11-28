@@ -1,52 +1,132 @@
 import { MemberStatus } from "@prisma/client";
 import Image from "next/image";
-import { prisma } from "@/lib/prisma";
-import { BRAND_HANDLE_PREFIX } from "@/lib/constants";
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import {
+  buildWhere,
+  paginate,
+  MEMBERS_PAGE_SIZE,
+  type MemberFilters,
+} from "@/lib/members-queries";
+import { BRAND_HANDLE_PREFIX } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
-  title: "Directory // TECH30",
+  title: "Members // TECH30",
   description: "TECH30 members and probationary nodes.",
+  openGraph: {
+    title: "Members // TECH30",
+    description: "TECH30 members and probationary nodes.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Members // TECH30",
+    description: "TECH30 members and probationary nodes.",
+  },
 };
 
-interface ProfileRow {
-  name: string | null;
-  headline: string | null;
-  role: string | null;
-  memberId: string | null;
-  avatarUrl: string | null;
-  createdAt: Date;
+interface Props {
+  searchParams?: Promise<MemberFilters & { page?: string }>;
 }
 
-export default async function MembersPage() {
-  const [members, probationary] = await Promise.all([
+export default async function MembersPage({ searchParams }: Props) {
+  const params = (await searchParams) ?? {};
+  const filters: MemberFilters = {
+    q: params.q,
+    branch: params.branch,
+    year: params.year,
+  };
+  const rawPage = params.page;
+
+  const approvedWhere = {
+    status: { in: [MemberStatus.member, MemberStatus.probationary] as MemberStatus[] },
+  };
+
+  const [branchRows, yearRows] = await Promise.all([
     prisma.profile.findMany({
-      where: { status: MemberStatus.member },
-      select: {
-        name: true,
-        headline: true,
-        role: true,
-        memberId: true,
-        avatarUrl: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: "desc" },
+      where: approvedWhere,
+      select: { branch: true },
+      distinct: ["branch"],
     }),
     prisma.profile.findMany({
-      where: { status: MemberStatus.probationary },
-      select: {
-        name: true,
-        headline: true,
-        role: true,
-        memberId: true,
-        avatarUrl: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: "desc" },
+      where: approvedWhere,
+      select: { year: true },
+      distinct: ["year"],
     }),
   ]);
+
+  const branches = branchRows
+    .map((r) => r.branch)
+    .filter((b): b is string => Boolean(b))
+    .sort();
+  const years = yearRows
+    .map((r) => r.year)
+    .filter((y): y is number => y != null)
+    .sort((a, b) => a - b);
+
+  const [membersCount, probationaryCount] = await Promise.all([
+    prisma.profile.count({ where: buildWhere(MemberStatus.member, filters) }),
+    prisma.profile.count({ where: buildWhere(MemberStatus.probationary, filters) }),
+  ]);
+
+  const membersPagination = paginate(membersCount, rawPage, MEMBERS_PAGE_SIZE);
+  const probationaryPagination = paginate(
+    probationaryCount,
+    rawPage,
+    MEMBERS_PAGE_SIZE
+  );
+
+  const select = {
+    name: true,
+    headline: true,
+    role: true,
+    branch: true,
+    year: true,
+    memberId: true,
+    avatarUrl: true,
+    status: true,
+  };
+
+  const [members, probationary] = await Promise.all([
+    prisma.profile.findMany({
+      where: buildWhere(MemberStatus.member, filters),
+      select,
+      orderBy: { name: "asc" },
+      skip: membersPagination.skip,
+      take: membersPagination.take,
+    }),
+    prisma.profile.findMany({
+      where: buildWhere(MemberStatus.probationary, filters),
+      select,
+      orderBy: { name: "asc" },
+      skip: probationaryPagination.skip,
+      take: probationaryPagination.take,
+    }),
+  ]);
+
+  function href(overrides: Record<string, string | undefined>) {
+    const next = new URLSearchParams();
+    if (filters.q) next.set("q", filters.q);
+    if (filters.branch) next.set("branch", filters.branch);
+    if (filters.year) next.set("year", filters.year);
+    if (params.page) next.set("page", params.page);
+
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === undefined || value === "") {
+        next.delete(key);
+      } else {
+        next.set(key, value);
+      }
+    }
+
+    const qs = next.toString();
+    return qs ? `/members?${qs}` : "/members";
+  }
+
+  const totalMatches = membersCount + probationaryCount;
 
   return (
     <main
@@ -67,21 +147,185 @@ export default async function MembersPage() {
             marginBottom: 8,
           }}
         >
-          DIRECTORY
+          Members
         </h1>
-        <p style={{ opacity: 0.5, marginBottom: 48 }}>
+        <p style={{ opacity: 0.5, marginBottom: 32 }}>
           ACTIVE NODES ON THE NETWORK
         </p>
 
-        <Section title="Members" rows={members} />
-        <Section title="Probationary" rows={probationary} />
+        <form
+          method="get"
+          action="/members"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            alignItems: "center",
+            marginBottom: 24,
+            paddingBottom: 24,
+            borderBottom: "1px solid rgba(233,231,224,0.1)",
+          }}
+        >
+          <label style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 220 }}>
+            <span style={{ fontSize: 10, letterSpacing: "0.12em", opacity: 0.5 }}>SEARCH</span>
+            <input
+              type="search"
+              name="q"
+              defaultValue={filters.q ?? ""}
+              placeholder="name"
+              aria-label="Search members by name"
+              style={{
+                flex: 1,
+                background: "rgba(233,231,224,0.06)",
+                border: "1px solid rgba(233,231,224,0.15)",
+                color: "inherit",
+                padding: "8px 12px",
+                fontFamily: "inherit",
+                fontSize: 12,
+                outline: "none",
+              }}
+            />
+          </label>
+          {filters.branch && <input type="hidden" name="branch" value={filters.branch} />}
+          {filters.year && <input type="hidden" name="year" value={filters.year} />}
+          <button
+            type="submit"
+            style={{
+              background: "transparent",
+              border: "1px solid rgba(233,231,224,0.25)",
+              color: "inherit",
+              padding: "8px 14px",
+              fontFamily: "inherit",
+              fontSize: 11,
+              letterSpacing: "0.08em",
+              cursor: "pointer",
+            }}
+          >
+            Search
+          </button>
+        </form>
+
+        <FilterRow label="BRANCH" options={branches} active={filters.branch} param="branch" href={href} />
+        <FilterRow label="YEAR" options={years.map(String)} active={filters.year} param="year" href={href} />
+
+        {totalMatches === 0 ? (
+          <p style={{ opacity: 0.5, marginTop: 40, fontSize: 13 }}>
+            No nodes match these filters.
+          </p>
+        ) : (
+          <>
+            <Section
+              title="Members"
+              rows={members}
+              count={membersCount}
+              pagination={membersPagination}
+              href={href}
+            />
+            <Section
+              title="Probationary"
+              rows={probationary}
+              count={probationaryCount}
+              pagination={probationaryPagination}
+              href={href}
+              badge="Probationary"
+            />
+          </>
+        )}
       </div>
     </main>
   );
 }
 
-function Section({ title, rows }: { title: string; rows: ProfileRow[] }) {
-  if (rows.length === 0) return null;
+function FilterRow({
+  label,
+  options,
+  active,
+  param,
+  href,
+}: {
+  label: string;
+  options: string[];
+  active?: string;
+  param: string;
+  href: (overrides: Record<string, string | undefined>) => string;
+}) {
+  if (options.length === 0) return null;
+
+  return (
+    <div
+      role="group"
+      aria-label={`Filter by ${label.toLowerCase()}`}
+      style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 14 }}
+    >
+      <span style={{ fontSize: 10, letterSpacing: "0.12em", opacity: 0.5, marginRight: 4 }}>{label}</span>
+      {active && (
+        <Link
+          href={href({ [param]: undefined })}
+          style={{
+            fontSize: 10,
+            letterSpacing: "0.08em",
+            padding: "5px 10px",
+            border: "1px solid rgba(233,231,224,0.25)",
+            color: "inherit",
+            textDecoration: "none",
+            opacity: 0.7,
+          }}
+        >
+          Clear
+        </Link>
+      )}
+      {options.map((option) => {
+        const isActive = active?.toLowerCase() === option.toLowerCase();
+        return (
+          <Link
+            key={option}
+            href={href({ [param]: isActive ? undefined : option })}
+            aria-pressed={isActive}
+            style={{
+              fontSize: 10,
+              letterSpacing: "0.08em",
+              padding: "5px 10px",
+              border: "1px solid",
+              borderColor: isActive ? "rgba(126,200,227,0.6)" : "rgba(233,231,224,0.15)",
+              color: isActive ? "#7ec8e3" : "inherit",
+              textDecoration: "none",
+            }}
+          >
+            {option}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+interface Row {
+  name: string | null;
+  headline: string | null;
+  role: string | null;
+  branch: string | null;
+  year: number | null;
+  memberId: string | null;
+  avatarUrl: string | null;
+  status: MemberStatus;
+}
+
+function Section({
+  title,
+  rows,
+  count,
+  pagination,
+  href,
+  badge,
+}: {
+  title: string;
+  rows: Row[];
+  count: number;
+  pagination: ReturnType<typeof paginate>;
+  href: (overrides: Record<string, string | undefined>) => string;
+  badge?: string;
+}) {
+  if (count === 0) return null;
 
   return (
     <section style={{ marginBottom: 56 }}>
@@ -96,8 +340,9 @@ function Section({ title, rows }: { title: string; rows: ProfileRow[] }) {
         }}
       >
         {title}{" "}
-        <span style={{ opacity: 0.6 }}>({rows.length})</span>
+        <span style={{ opacity: 0.6 }}>({count})</span>
       </h2>
+
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {rows.map((p) =>
           p.memberId ? (
@@ -137,21 +382,82 @@ function Section({ title, rows }: { title: string; rows: ProfileRow[] }) {
                   }}
                 />
               )}
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, letterSpacing: "0.04em" }}>
                   {p.name || "Member"}
+                  {badge && p.status === MemberStatus.probationary && (
+                    <span
+                      style={{
+                        marginLeft: 10,
+                        fontSize: 9,
+                        letterSpacing: "0.1em",
+                        color: "#7ec8e3",
+                        border: "1px solid rgba(126,200,227,0.4)",
+                        padding: "2px 6px",
+                        verticalAlign: "middle",
+                      }}
+                    >
+                      {badge}
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: 11, opacity: 0.5, marginTop: 4 }}>
-                  {p.headline || p.role || "—"}
+                  {[p.branch, p.year, p.role].filter(Boolean).join(" · ") || "—"}
                 </div>
+                {p.headline && (
+                  <div style={{ fontSize: 10, opacity: 0.35, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {p.headline}
+                  </div>
+                )}
               </div>
-              <div style={{ fontSize: 10, opacity: 0.35 }}>
+              <div style={{ fontSize: 10, opacity: 0.35, whiteSpace: "nowrap" }}>
                 {`${BRAND_HANDLE_PREFIX}${p.memberId}`}
               </div>
             </Link>
           ) : null
         )}
       </div>
+
+      {pagination.totalPages > 1 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 20,
+            fontSize: 11,
+            opacity: 0.5,
+          }}
+        >
+          <Link
+            href={href({ page: pagination.hasPrev ? String(pagination.currentPage - 1) : undefined })}
+            aria-disabled={!pagination.hasPrev}
+            style={{
+              color: "inherit",
+              textDecoration: "none",
+              opacity: pagination.hasPrev ? 1 : 0.25,
+              pointerEvents: pagination.hasPrev ? "auto" : "none",
+            }}
+          >
+            ← Previous
+          </Link>
+          <span>
+            Page {pagination.currentPage} of {pagination.totalPages}
+          </span>
+          <Link
+            href={href({ page: pagination.hasNext ? String(pagination.currentPage + 1) : undefined })}
+            aria-disabled={!pagination.hasNext}
+            style={{
+              color: "inherit",
+              textDecoration: "none",
+              opacity: pagination.hasNext ? 1 : 0.25,
+              pointerEvents: pagination.hasNext ? "auto" : "none",
+            }}
+          >
+            Next →
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

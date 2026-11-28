@@ -54,6 +54,8 @@ model Profile {
   tickets       Ticket[]
 
   @@index([status])
+  @@index([status, name])
+  @@index([status, branch, year])
   @@map("profiles")
 }
 
