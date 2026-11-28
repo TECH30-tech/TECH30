@@ -14,7 +14,14 @@ function safeNext(value: string | null): string {
   ) {
     return value;
   }
-  return '/dashboard';
+  return '/profile';
+}
+
+function oauthErrorCode(error: { message: string }): string {
+  const m = error.message.toLowerCase();
+  if (m.includes('access_denied')) return 'access_denied';
+  if (m.includes('provider')) return 'provider_error';
+  return 'auth_callback';
 }
 
 export async function GET(request: NextRequest) {
@@ -29,8 +36,13 @@ export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    logger.warn('oauth_exchange_failed', { message: error.message });
-    return NextResponse.redirect(`${origin}/login?error=auth_callback`);
+    logger.warn('oauth_exchange_failed', {
+      code: oauthErrorCode(error),
+      message: error.message,
+    });
+    return NextResponse.redirect(
+      `${origin}/login?error=${oauthErrorCode(error)}`
+    );
   }
 
   const {
@@ -43,9 +55,10 @@ export async function GET(request: NextRequest) {
 
   // Idempotent profile bootstrap. Runs once per new account; subsequent
   // sign-ins are no-ops because of the upsert.
+  let profile;
   try {
     const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-    await prisma.profile.upsert({
+    profile = await prisma.profile.upsert({
       where: { id: user.id },
       update: {},
       create: {
@@ -55,7 +68,8 @@ export async function GET(request: NextRequest) {
           (typeof metadata.full_name === 'string' && metadata.full_name) ||
           (typeof metadata.name === 'string' && metadata.name) ||
           null,
-        avatarUrl: typeof metadata.avatar_url === 'string' ? metadata.avatar_url : null,
+        avatarUrl:
+          typeof metadata.avatar_url === 'string' ? metadata.avatar_url : null,
       },
     });
   } catch (err) {
@@ -66,5 +80,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/login?error=profile_init`);
   }
 
-  return NextResponse.redirect(`${origin}${next}`);
+  const needsOnboarding =
+    !profile.name || !profile.branch || !profile.year || !profile.role;
+  const destination = needsOnboarding ? '/onboarding' : next;
+
+  return NextResponse.redirect(`${origin}${destination}`);
 }

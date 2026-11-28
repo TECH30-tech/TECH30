@@ -16,15 +16,10 @@ const eslintConfig = defineConfig([
   // protected (card/SigilEditor) or being rewritten in Phase 3.
   // Remove from this list as they are refactored.
   globalIgnores([
-    "app/components/EnrollModal.tsx",
-    "app/components/GateForm.tsx",
-    "app/components/LoginModal.tsx",
-    "app/components/Navbar.tsx",
     "app/hooks/useBootReveal.ts",
     "app/hooks/useHeroGlitch.ts",
     "app/hooks/useScramble.ts",
     "app/hooks/useWatchCounter.ts",
-    "app/page.tsx",
     "app/profile/ProfileClient.tsx",
     "app/profile/SigilEditor.tsx",
   ]),

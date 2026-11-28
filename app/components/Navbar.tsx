@@ -1,25 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import gsap from "gsap";
-import { getCurrentMember, logout } from "../lib/auth";
+import { createClient } from "@/lib/supabase/client";
 import { extractInitials } from "../lib/utils";
 import { useNavGlField } from "../hooks/useNavGlField";
-import { LoginModal } from "./LoginModal";
-import { EnrollModal } from "./EnrollModal";
+import { GoogleSignIn } from "./GoogleSignIn";
 
-interface Props {
-  onRegisterClick?: () => void;
-}
-
-export function Navbar({ onRegisterClick }: Props) {
+export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [initials, setInitials] = useState("··");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [dropOpen, setDropOpen] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [registerOpen, setRegisterOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -32,10 +27,14 @@ export function Navbar({ onRegisterClick }: Props) {
 
   const { canvasRef, onMouseMove, onMouseLeave } = useNavGlField();
 
-  function readAuth() {
-    const m = getCurrentMember();
-    if (m?.name) {
-      setInitials(extractInitials(m.name));
+  function updateFromSession(user: { email?: string | null; user_metadata?: Record<string, unknown> } | null) {
+    if (user) {
+      const name =
+        (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name) ||
+        (typeof user.user_metadata?.name === "string" && user.user_metadata.name) ||
+        user.email ||
+        "";
+      setInitials(name ? extractInitials(name) : "··");
       setIsLoggedIn(true);
     } else {
       setInitials("··");
@@ -43,8 +42,24 @@ export function Navbar({ onRegisterClick }: Props) {
     }
   }
 
-  useEffect(() => { readAuth(); }, []);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal guard, runs once after hydration
+    setMounted(true);
+
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data }) => {
+      updateFromSession(data.session?.user ?? null);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN") updateFromSession(session?.user ?? null);
+      if (event === "SIGNED_OUT") updateFromSession(null);
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   // SVG turbulence noise burst for locked tabs
   const startNoiseBurst = (el: HTMLElement) => {
@@ -136,28 +151,13 @@ export function Navbar({ onRegisterClick }: Props) {
     return () => document.removeEventListener("click", close);
   }, []);
 
-  function handleSignOut() {
-    logout();
+  async function handleSignOut() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
     setInitials("··");
     setIsLoggedIn(false);
     setDropOpen(false);
-    window.location.href = "/";
-  }
-
-  function handleRegister() {
-    setDropOpen(false);
-    if (onRegisterClick) onRegisterClick();
-    else setRegisterOpen(true);
-  }
-
-  function handleLogin() {
-    setDropOpen(false);
-    setLoginOpen(true);
-  }
-
-  function handleLoginSuccess() {
-    setLoginOpen(false);
-    window.location.href = "/profile";
+    router.push("/");
   }
 
   const isProfile = pathname === "/profile";
@@ -197,10 +197,10 @@ export function Navbar({ onRegisterClick }: Props) {
         <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
 
         <div className="t30-nav-tabs">
-          <a className="t30-nav-tab t30-brand t30-active" href="/">
+          <Link className="t30-nav-tab t30-brand t30-active" href="/">
             <span className="t30-nav-brandsig" />
             TECH30
-          </a>
+          </Link>
           <button
             className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
@@ -283,30 +283,21 @@ export function Navbar({ onRegisterClick }: Props) {
               <button className="t30-dd-lock">
                 View Credential <span>LOCKED</span>
               </button>
-              <button onClick={handleRegister}>
-                Register <span>→</span>
-              </button>
-              <button onClick={handleLogin}>
-                Login <span>→</span>
-              </button>
+              <GoogleSignIn
+                label="CONTINUE WITH GOOGLE"
+                className="t30-dd-google"
+              />
+              <a
+                href="/login"
+                className="t30-dd-link"
+                onClick={() => setDropOpen(false)}
+              >
+                Sign In <span>→</span>
+              </a>
             </>
           )}
         </div>,
         document.body
-      )}
-
-      <LoginModal
-        isOpen={loginOpen}
-        onClose={() => setLoginOpen(false)}
-        onSuccess={handleLoginSuccess}
-        onSwitchToRegister={() => { setLoginOpen(false); setRegisterOpen(true); }}
-      />
-      {!onRegisterClick && (
-        <EnrollModal
-          isOpen={registerOpen}
-          onClose={() => setRegisterOpen(false)}
-          onSwitchToLogin={() => { setRegisterOpen(false); setLoginOpen(true); }}
-        />
       )}
     </>
   );

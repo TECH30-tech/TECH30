@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useScramble } from "../hooks/useScramble";
 import { genIdentity } from "../lib/identity";
-import { getCurrentMember, updateMemberSigil } from "../lib/auth";
 import { formatIssuedDate } from "../lib/utils";
 import { drawCard } from "../lib/canvas";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "../lib/constants";
@@ -19,6 +18,7 @@ interface Member {
   memberId?: string;
   handle?: string;
   cohort?: number;
+  avatarUrl?: string;
   customSigil?: boolean[];
 }
 
@@ -62,44 +62,64 @@ export default function ProfileClient() {
   const scrambledReturn = useScramble("Return to Transmission", returnScramKey, 300);
 
   useEffect(() => {
-    let M: Member = SAMPLE;
-    try {
-      const stored = getCurrentMember();
-      if (stored?.name) M = stored;
-    } catch {}
+    async function load() {
+      try {
+        const res = await fetch("/api/profile");
+        const json = await res.json().catch(() => ({}));
+        const profile = json?.data?.profile;
+        if (!profile?.email) {
+          setTimeout(() => setLoaded(true), 380);
+          return;
+        }
 
-    setMember(M);
+        const M: Member = {
+          name: profile.name || "",
+          email: profile.email,
+          branch: profile.branch || "",
+          year: profile.year ? String(profile.year) : "",
+          role: profile.role || "",
+          issued: profile.created_at ? new Date(profile.created_at).getTime() : Date.now(),
+          avatarUrl: profile.avatar_url,
+        };
+        setMember(M);
 
-    const idg = genIdentity(M.name, M.email);
-    const memberId = M.memberId || idg.memberId;
-    const handle = M.handle || idg.handle;
-    const cohort = M.cohort || idg.cohort;
-    const H = idg.hash;
+        const idg = genIdentity(M.name || profile.email, M.email);
+        const memberId = M.memberId || idg.memberId;
+        const handle = M.handle || idg.handle;
+        const cohort = M.cohort || idg.cohort;
+        const H = idg.hash;
 
-    setIdData({ memberId, handle, cohort, hash: H });
+        setIdData({ memberId, handle, cohort, hash: H });
 
-    // sigil (5x5 mirrored from hash)
-    const cells: boolean[] = [];
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 5; c++) {
-        const src = c < 3 ? c : 4 - c;
-        cells.push(((H >> (r * 3 + src)) & 1) === 1);
+        // sigil (5x5 mirrored from hash)
+        const cells: boolean[] = [];
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < 5; c++) {
+            const src = c < 3 ? c : 4 - c;
+            cells.push(((H >> (r * 3 + src)) & 1) === 1);
+          }
+        }
+        hashSigilRef.current = cells;
+        setSigilCells(M.customSigil?.length === 25 ? M.customSigil : cells);
+
+        // barcode (deterministic from hash)
+        const bars: { w: number; faint: boolean }[] = [];
+        let seed = H;
+        for (let i = 0; i < 42; i++) {
+          seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+          bars.push({ w: 1 + (seed % 4), faint: seed % 3 === 0 });
+        }
+        setBarWidths(bars);
+
+        setDstr(formatIssuedDate(M.issued || Date.now()));
+      } catch {
+        // leave the sample card in place if anything fails
+      } finally {
+        setTimeout(() => setLoaded(true), 380);
       }
     }
-    hashSigilRef.current = cells;
-    setSigilCells(M.customSigil?.length === 25 ? M.customSigil : cells);
 
-    // barcode (deterministic from hash)
-    const bars: { w: number; faint: boolean }[] = [];
-    let seed = H;
-    for (let i = 0; i < 42; i++) {
-      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
-      bars.push({ w: 1 + (seed % 4), faint: seed % 3 === 0 });
-    }
-    setBarWidths(bars);
-
-    setDstr(formatIssuedDate(M.issued || Date.now()));
-    setTimeout(() => setLoaded(true), 380);
+    load();
   }, []);
 
   async function downloadCard() {
@@ -284,7 +304,7 @@ export default function ProfileClient() {
         isOpen={editorOpen}
         defaultSigil={hashSigilRef.current}
         onSave={(newSigil) => {
-          updateMemberSigil(newSigil);
+          // shortcut: sigil is held in component state only until Phase 5 persists it.
           setSigilCells(newSigil);
           setEditorOpen(false);
         }}
