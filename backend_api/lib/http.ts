@@ -123,7 +123,7 @@ export function defineRoute<T, P = Record<string, string>>(
 ) {
   return async function route(
     request: NextRequest,
-    routeContext?: { params?: P }
+    routeContext?: { params?: Promise<P> }
   ): Promise<NextResponse> {
     const requestId = rid();
     const env = getEnv();
@@ -151,7 +151,7 @@ export function defineRoute<T, P = Record<string, string>>(
       }
     }
 
-    let params = (routeContext?.params ?? ({} as P)) as P;
+    let params = ((await routeContext?.params) ?? ({} as P)) as P;
     if (options.paramsSchema) {
       const parsed = options.paramsSchema.safeParse(params);
       if (!parsed.success) {
@@ -162,7 +162,7 @@ export function defineRoute<T, P = Record<string, string>>(
 
     let user: User | null = null;
     if (options.auth) {
-      const supabase = createServerSupabaseClient();
+      const supabase = await createServerSupabaseClient();
       const { data } = await supabase.auth.getUser();
       if (!data.user && options.auth !== 'optional') {
         return fail('unauthorized', 'Unauthorized', 401, requestId);
