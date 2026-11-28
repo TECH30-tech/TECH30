@@ -1,20 +1,48 @@
 {
   "name": "tech30",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "install:all": "npm --prefix backend_api install && npm --prefix tech30-teaser install",
-    "dev": "concurrently -n api,web -c blue,green \"npm --prefix backend_api run dev -- -p 4000\" \"npm --prefix tech30-teaser run dev -- -p 3000\""
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "dotenv -e .env.local -- prisma migrate dev",
+    "db:migrate:deploy": "dotenv -e .env.local -- prisma migrate deploy",
+    "db:studio": "dotenv -e .env.local -- prisma studio",
+    "db:seed": "dotenv -e .env.local -- prisma db seed"
   },
-  "repository": {
-    "type": "git",
-    "url": "git@github-pop:TECH30-tech/TECH30.git"
+  "prisma": {
+    "seed": "tsx prisma/seed.ts",
+    "schema": "prisma/schema.prisma"
   },
-  "keywords": [],
-  "type": "commonjs",
+  "dependencies": {
+    "@prisma/client": "6.12.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
+    "gsap": "^3.15.0",
+    "nanoid": "^5.0.7",
+    "next": "16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "dotenv-cli": "^7.4.2",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "postcss": "^8.4.38",
+    "prisma": "6.12.0",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
   }
 }
