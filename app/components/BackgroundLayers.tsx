@@ -23,6 +23,7 @@ export function BackgroundLayers({ coverRef, scanRef }: Props) {
 
       {/* grain */}
       <div
+        className="t30-grain"
         style={{
           position: "fixed",
           inset: "-50%",
