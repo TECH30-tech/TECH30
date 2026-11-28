@@ -6,7 +6,7 @@ interface Props {
 
 export function WatchingCounter({ watchCountRef }: Props) {
   return (
-    <div className="sz-watching" style={{
+    <div className="t30-watching" style={{
       position: "fixed",
       right: 24,
       bottom: 22,

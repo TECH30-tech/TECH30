@@ -49,31 +49,31 @@ export function SigilEditor({ isOpen, defaultSigil, onSave, onClose }: Props) {
 
   return (
     <>
-      <div className={`sz-scrim${isOpen ? " sz-show" : ""}`} onClick={onClose} />
+      <div className={`t30-scrim${isOpen ? " t30-show" : ""}`} onClick={onClose} />
       <div
-        className={`sz-enroll sz-sig-editor${isOpen ? " sz-show" : ""}`}
+        className={`t30-enroll t30-sig-editor${isOpen ? " t30-show" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="Sigil customization"
       >
-        <div className="sz-enroll-inner">
-          <div className="sz-enroll-top">
-            <div className="sz-enroll-title">
-              <span className="sz-enroll-dot" /> SIGIL CUSTOMIZATION
+        <div className="t30-enroll-inner">
+          <div className="t30-enroll-top">
+            <div className="t30-enroll-title">
+              <span className="t30-enroll-dot" /> SIGIL CUSTOMIZATION
             </div>
-            <button className="sz-enroll-x" onClick={onClose} aria-label="close">✕</button>
+            <button className="t30-enroll-x" onClick={onClose} aria-label="close">✕</button>
           </div>
 
-          <div className="sz-sig-tabs-wrap">
-            <div className="sz-sig-tabs">
+          <div className="t30-sig-tabs-wrap">
+            <div className="t30-sig-tabs">
               <button
-                className={`sz-sig-tab${tab === "premade" ? " sz-active" : ""}`}
+                className={`t30-sig-tab${tab === "premade" ? " t30-active" : ""}`}
                 onClick={() => setTab("premade")}
               >
                 PREMADE
               </button>
               <button
-                className={`sz-sig-tab${tab === "generate" ? " sz-active" : ""}`}
+                className={`t30-sig-tab${tab === "generate" ? " t30-active" : ""}`}
                 onClick={() => setTab("generate")}
               >
                 GENERATE
@@ -81,41 +81,41 @@ export function SigilEditor({ isOpen, defaultSigil, onSave, onClose }: Props) {
             </div>
           </div>
 
-          <div className="sz-sig-body">
+          <div className="t30-sig-body">
             {tab === "premade" ? (
-              <div className="sz-premade-gallery">
+              <div className="t30-premade-gallery">
                 {PREMADE_SIGILS.map((p, idx) => (
                   <button
                     key={p.name}
-                    className={`sz-premade-item${selected === idx ? " sz-sel" : ""}`}
+                    className={`t30-premade-item${selected === idx ? " t30-sel" : ""}`}
                     onClick={() => setSelected(idx)}
                     title={p.name}
                   >
-                    <div className="sz-mini-sigil">
+                    <div className="t30-mini-sigil">
                       {p.cells.map((on, i) => (
-                        <i key={i} className={on ? "sz-on" : ""} />
+                        <i key={i} className={on ? "t30-on" : ""} />
                       ))}
                     </div>
-                    <span className="sz-premade-name">{p.name}</span>
+                    <span className="t30-premade-name">{p.name}</span>
                   </button>
                 ))}
               </div>
             ) : (
-              <div className="sz-gen-panel">
-                <div className="sz-sigil sz-gen-preview">
+              <div className="t30-gen-panel">
+                <div className="t30-sigil t30-gen-preview">
                   {genDraft.map((on, i) => (
-                    <i key={i} className={on ? "sz-on" : ""} />
+                    <i key={i} className={on ? "t30-on" : ""} />
                   ))}
                 </div>
-                <div className="sz-gen-controls">
+                <div className="t30-gen-controls">
                   <button
-                    className="sz-gen-btn"
+                    className="t30-gen-btn"
                     onClick={() => setGenDraft(randSigil())}
                   >
                     REGENERATE →
                   </button>
                   <button
-                    className="sz-gen-restore"
+                    className="t30-gen-restore"
                     onClick={() => setGenDraft([...defaultSigil])}
                   >
                     RESTORE DEFAULT
@@ -125,10 +125,10 @@ export function SigilEditor({ isOpen, defaultSigil, onSave, onClose }: Props) {
             )}
           </div>
 
-          <div className="sz-enroll-nav">
-            <button className="sz-enroll-back" onClick={onClose}>← CANCEL</button>
+          <div className="t30-enroll-nav">
+            <button className="t30-enroll-back" onClick={onClose}>← CANCEL</button>
             <button
-              className={`sz-sig-save${!canSave ? " sz-disabled" : ""}`}
+              className={`t30-sig-save${!canSave ? " t30-disabled" : ""}`}
               onClick={handleSave}
               disabled={!canSave}
             >

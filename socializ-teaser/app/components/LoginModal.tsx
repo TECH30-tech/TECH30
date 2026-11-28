@@ -50,37 +50,37 @@ export function LoginModal({ isOpen, onClose, onSuccess, onSwitchToRegister }: P
   return (
     <>
       <div
-        className={`sz-scrim${isOpen ? " sz-show" : ""}`}
+        className={`t30-scrim${isOpen ? " t30-show" : ""}`}
         onClick={onClose}
       />
       <div
-        className={`sz-enroll${isOpen ? " sz-show" : ""}`}
+        className={`t30-enroll${isOpen ? " t30-show" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="Login"
       >
-        <div className="sz-enroll-inner">
-          <div className="sz-enroll-top">
-            <div className="sz-enroll-title">
+        <div className="t30-enroll-inner">
+          <div className="t30-enroll-top">
+            <div className="t30-enroll-title">
               RE-ESTABLISH SIGNAL
             </div>
             <button
-              className="sz-enroll-x"
+              className="t30-enroll-x"
               onClick={onClose}
               aria-label="close"
             >
               ✕
             </button>
           </div>
-          <div className="sz-enroll-prog">
-            <div className="sz-enroll-step">RETURNING NODE</div>
-            <div className="sz-enroll-segs">
-              <span className="sz-on" />
+          <div className="t30-enroll-prog">
+            <div className="t30-enroll-step">RETURNING NODE</div>
+            <div className="t30-enroll-segs">
+              <span className="t30-on" />
             </div>
           </div>
-          <div className="sz-enroll-body">
-            <div className="sz-enroll-kicker">{scrambledKicker}</div>
-            <div className="sz-enroll-field">
+          <div className="t30-enroll-body">
+            <div className="t30-enroll-kicker">{scrambledKicker}</div>
+            <div className="t30-enroll-field">
               <input
                 ref={inputRef}
                 type="email"
@@ -97,21 +97,21 @@ export function LoginModal({ isOpen, onClose, onSuccess, onSwitchToRegister }: P
                 spellCheck={false}
               />
             </div>
-            <div className={`sz-enroll-err${err ? " sz-show" : ""}`}>
+            <div className={`t30-enroll-err${err ? " t30-show" : ""}`}>
               {scrambledErr}
             </div>
-            <button className="sz-enroll-next" onClick={handleSubmit} onMouseEnter={() => setConnectScramKey((k) => k + 1)}>
+            <button className="t30-enroll-next" onClick={handleSubmit} onMouseEnter={() => setConnectScramKey((k) => k + 1)}>
               <span>{scrambledConnect}</span>
             </button>
           </div>
-          <div className="sz-enroll-nav">
-            <button className="sz-enroll-back sz-hide">← BACK</button>
+          <div className="t30-enroll-nav">
+            <button className="t30-enroll-back t30-hide">← BACK</button>
             {onSwitchToRegister ? (
-              <button className="sz-enroll-switch" onClick={onSwitchToRegister}>
+              <button className="t30-enroll-switch" onClick={onSwitchToRegister}>
                 New frequency (reister)&nbsp;→
               </button>
             ) : (
-              <div className="sz-enroll-hint">SIGNAL AUTHENTICATION</div>
+              <div className="t30-enroll-hint">SIGNAL AUTHENTICATION</div>
             )}
           </div>
         </div>

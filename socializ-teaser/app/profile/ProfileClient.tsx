@@ -32,11 +32,11 @@ const SAMPLE: Member = {
 };
 
 function Skel({ w, h }: { w: string; h: string }) {
-  return <span className="sz-skel" style={{ width: w, height: h }} />;
+  return <span className="t30-skel" style={{ width: w, height: h }} />;
 }
 
 function Val({ children }: { children: React.ReactNode }) {
-  return <span style={{ animation: "sz-fadein 0.3s ease forwards" }}>{children}</span>;
+  return <span style={{ animation: "t30-fadein 0.3s ease forwards" }}>{children}</span>;
 }
 
 export default function ProfileClient() {
@@ -148,7 +148,7 @@ export default function ProfileClient() {
     el.style.setProperty("--ry", `${(x - 0.5) * 12}deg`);
     el.style.setProperty("--cx", `${x * 100}%`);
     el.style.setProperty("--cy", `${y * 100}%`);
-    el.classList.add("sz-card-alive");
+    el.classList.add("t30-card-alive");
   }
 
   function handleCardLeave() {
@@ -156,7 +156,7 @@ export default function ProfileClient() {
     if (!el) return;
     el.style.setProperty("--rx", "0deg");
     el.style.setProperty("--ry", "0deg");
-    el.classList.remove("sz-card-alive");
+    el.classList.remove("t30-card-alive");
   }
 
   function copyHandle() {
@@ -196,83 +196,83 @@ export default function ProfileClient() {
 
       <Navbar />
 
-      <main className="sz-wrap">
+      <main className="t30-wrap">
         {/* membership card */}
-        <div className="sz-card sz-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
-          <span aria-hidden className="sz-card-glow" />
-          <div className="sz-c-top">
-            <div className="sz-c-brand">TECH30</div>
-            <div className="sz-c-status">
-              <span className="sz-d" /> ACTIVE NODE
+        <div className="t30-card t30-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
+          <span aria-hidden className="t30-card-glow" />
+          <div className="t30-c-top">
+            <div className="t30-c-brand">TECH30</div>
+            <div className="t30-c-status">
+              <span className="t30-d" /> ACTIVE NODE
             </div>
           </div>
-          <div className="sz-c-div" />
-          <div className="sz-c-id-row">
-            <div className="sz-sigil">
+          <div className="t30-c-div" />
+          <div className="t30-c-id-row">
+            <div className="t30-sigil">
               {sigilCells.map((on, i) => (
-                <i key={i} className={on ? "sz-on" : ""} />
+                <i key={i} className={on ? "t30-on" : ""} />
               ))}
             </div>
-            <div className="sz-c-meta">
+            <div className="t30-c-meta">
               MEMBER CREDENTIAL<br />
               CLEARANCE <b>LV.01</b><br />
               SIGNAL <b>VERIFIED</b><br />
               ISSUE <b>{loaded ? <Val>{dstr || "—"}</Val> : <Skel w="55px" h="9px" />}</b>
             </div>
           </div>
-          <div className="sz-c-name" style={{ minHeight: "50px" }}>{loaded ? <Val>{member.name ? member.name.toUpperCase() : "—"}</Val> : <Skel w="160px" h="46px" />}</div>
-          <div className="sz-c-handle">{loaded ? <Val>{idData.handle || `${BRAND_HANDLE_PREFIX}—`}</Val> : <Skel w="140px" h="11px" />}</div>
-          <div className="sz-c-div" />
-          <div className="sz-c-fields">
-            <div className="sz-c-field"><span className="sz-k">BRANCH</span><span className="sz-v">{loaded ? <Val>{member.branch || "—"}</Val> : <Skel w="38px" h="13px" />}</span></div>
-            <div className="sz-c-field"><span className="sz-k">YEAR</span><span className="sz-v">{loaded ? <Val>{member.year || "—"}</Val> : <Skel w="28px" h="13px" />}</span></div>
-            <div className="sz-c-field"><span className="sz-k">ROLE</span><span className="sz-v">{loaded ? <Val>{member.role || "—"}</Val> : <Skel w="52px" h="13px" />}</span></div>
+          <div className="t30-c-name" style={{ minHeight: "50px" }}>{loaded ? <Val>{member.name ? member.name.toUpperCase() : "—"}</Val> : <Skel w="160px" h="46px" />}</div>
+          <div className="t30-c-handle">{loaded ? <Val>{idData.handle || `${BRAND_HANDLE_PREFIX}—`}</Val> : <Skel w="140px" h="11px" />}</div>
+          <div className="t30-c-div" />
+          <div className="t30-c-fields">
+            <div className="t30-c-field"><span className="t30-k">BRANCH</span><span className="t30-v">{loaded ? <Val>{member.branch || "—"}</Val> : <Skel w="38px" h="13px" />}</span></div>
+            <div className="t30-c-field"><span className="t30-k">YEAR</span><span className="t30-v">{loaded ? <Val>{member.year || "—"}</Val> : <Skel w="28px" h="13px" />}</span></div>
+            <div className="t30-c-field"><span className="t30-k">ROLE</span><span className="t30-v">{loaded ? <Val>{member.role || "—"}</Val> : <Skel w="52px" h="13px" />}</span></div>
           </div>
-          <div className="sz-c-div" />
-          <div className="sz-c-fields">
-            <div className="sz-c-field"><span className="sz-k">MEMBER ID</span><span className="sz-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="88px" h="13px" />}</span></div>
-            <div className="sz-c-field"><span className="sz-k">COHORT</span><span className="sz-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="22px" h="13px" />}</span></div>
+          <div className="t30-c-div" />
+          <div className="t30-c-fields">
+            <div className="t30-c-field"><span className="t30-k">MEMBER ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="88px" h="13px" />}</span></div>
+            <div className="t30-c-field"><span className="t30-k">COHORT</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="22px" h="13px" />}</span></div>
           </div>
-          <div className="sz-c-barcode">
+          <div className="t30-c-barcode">
             {barWidths.map((bar, i) => (
               <i key={i} style={{ width: bar.w, opacity: bar.faint ? 0.35 : 0.8 }} />
             ))}
           </div>
-          <div className="sz-c-foot">
+          <div className="t30-c-foot">
             <span>{BRAND_DOMAIN.toUpperCase()}</span><span>DO NOT DUPLICATE</span>
           </div>
         </div>
 
         {/* readout panel */}
-        <div className="sz-readout sz-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
-          <div className="sz-ro-kick">// CREDENTIAL ISSUED</div>
-          <div className="sz-ro-head">YOU&apos;RE<br />ON THE<br />SIGNAL</div>
-          <div className="sz-ro-sub">
+        <div className="t30-readout t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
+          <div className="t30-ro-kick">// CREDENTIAL ISSUED</div>
+          <div className="t30-ro-head">YOU&apos;RE<br />ON THE<br />SIGNAL</div>
+          <div className="t30-ro-sub">
             Your node is live. The platform is still being built — most channels remain dark.
             Keep this credential; it&apos;s how the network will know you first.
           </div>
-          <div className="sz-ro-list">
-            <div className="sz-ro-row"><span className="sz-k">Status</span><span className="sz-v">ACTIVE</span></div>
-            <div className="sz-ro-row"><span className="sz-k">Member ID</span><span className="sz-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="90px" h="13px" />}</span></div>
-            <div className="sz-ro-row"><span className="sz-k">Handle</span><span className="sz-v sz-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
-            <div className="sz-ro-row"><span className="sz-k">Cohort</span><span className="sz-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
+          <div className="t30-ro-list">
+            <div className="t30-ro-row"><span className="t30-k">Status</span><span className="t30-v">ACTIVE</span></div>
+            <div className="t30-ro-row"><span className="t30-k">Member ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="90px" h="13px" />}</span></div>
+            <div className="t30-ro-row"><span className="t30-k">Handle</span><span className="t30-v t30-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
+            <div className="t30-ro-row"><span className="t30-k">Cohort</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
           </div>
-          <div className="sz-ro-actions">
-            <button className="sz-btn sz-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
-              <span>{scrambledDl}</span> <span className="sz-x">{dlLabel}</span>
+          <div className="t30-ro-actions">
+            <button className="t30-btn t30-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
+              <span>{scrambledDl}</span> <span className="t30-x">{dlLabel}</span>
             </button>
-            <button className="sz-btn" onClick={copyHandle} onMouseEnter={() => setCopyScramKey((k) => k + 1)}>
-              <span>{scrambledCopy}</span> <span className="sz-x">{copyLabel}</span>
+            <button className="t30-btn" onClick={copyHandle} onMouseEnter={() => setCopyScramKey((k) => k + 1)}>
+              <span>{scrambledCopy}</span> <span className="t30-x">{copyLabel}</span>
             </button>
-            <button className="sz-btn" onClick={() => setEditorOpen(true)} onMouseEnter={() => setSigilScramKey((k) => k + 1)}>
-              <span>{scrambledSigil}</span> <span className="sz-x">◈</span>
+            <button className="t30-btn" onClick={() => setEditorOpen(true)} onMouseEnter={() => setSigilScramKey((k) => k + 1)}>
+              <span>{scrambledSigil}</span> <span className="t30-x">◈</span>
             </button>
-            <a className="sz-btn" href="/" onMouseEnter={() => setReturnScramKey((k) => k + 1)}>
-              <span>{scrambledReturn}</span> <span className="sz-x">←</span>
+            <a className="t30-btn" href="/" onMouseEnter={() => setReturnScramKey((k) => k + 1)}>
+              <span>{scrambledReturn}</span> <span className="t30-x">←</span>
             </a>
           </div>
-          <div className="sz-ro-note">
-            <span className="sz-lk">GLOBAL L. · HALL OF FAME · COMMUNITY · TECH30 · GAMES</span><br />
+          <div className="t30-ro-note">
+            <span className="t30-lk">GLOBAL L. · HALL OF FAME · COMMUNITY · TECH30 · GAMES</span><br />
             — channels locked. unlocking in sequence.
           </div>
         </div>

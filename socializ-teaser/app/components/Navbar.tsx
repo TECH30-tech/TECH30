@@ -49,10 +49,10 @@ export function Navbar({ onRegisterClick }: Props) {
   // SVG turbulence noise burst for locked tabs
   const startNoiseBurst = (el: HTMLElement) => {
     if (activeTabRef.current && activeTabRef.current !== el) {
-      activeTabRef.current.classList.remove("sz-noising");
+      activeTabRef.current.classList.remove("t30-noising");
     }
     activeTabRef.current = el;
-    el.classList.add("sz-noising");
+    el.classList.add("t30-noising");
 
     const state = noiseStateRef.current;
     state.active = true;
@@ -87,7 +87,7 @@ export function Navbar({ onRegisterClick }: Props) {
         noiseAnimRef.current = requestAnimationFrame(decay);
       } else {
         dispRef.current?.setAttribute("scale", "0");
-        el.classList.remove("sz-noising");
+        el.classList.remove("t30-noising");
         activeTabRef.current = null;
       }
     };
@@ -167,7 +167,7 @@ export function Navbar({ onRegisterClick }: Props) {
       {/* SVG filter defs for noise burst on locked tabs */}
       <svg width="0" height="0" aria-hidden style={{ position: "absolute", overflow: "hidden" }}>
         <defs>
-          <filter id="sz-static" x="-15%" y="-15%" width="130%" height="130%">
+          <filter id="t30-static" x="-15%" y="-15%" width="130%" height="130%">
             <feTurbulence
               ref={turbRef}
               type="turbulence"
@@ -189,64 +189,64 @@ export function Navbar({ onRegisterClick }: Props) {
       </svg>
 
       <nav
-        className="sz-nav"
+        className="t30-nav"
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
       >
         {/* WebGL electromagnetic field — cursor-reactive amber glow */}
-        <canvas ref={canvasRef} className="sz-nav-canvas" aria-hidden />
+        <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
 
-        <div className="sz-nav-tabs">
-          <a className="sz-nav-tab sz-brand sz-active" href="/">
-            <span className="sz-nav-brandsig" />
+        <div className="t30-nav-tabs">
+          <a className="t30-nav-tab t30-brand t30-active" href="/">
+            <span className="t30-nav-brandsig" />
             TECH30
           </a>
           <button
-            className="sz-nav-tab sz-locked"
+            className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
             onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
           >
-            Global L.<span className="sz-lock" />
-            <span className="sz-tip">ACCESS LOCKED</span>
+            Global L.<span className="t30-lock" />
+            <span className="t30-tip">ACCESS LOCKED</span>
           </button>
           <button
-            className="sz-nav-tab sz-locked"
+            className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
             onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
           >
-            Hall of Fame<span className="sz-lock" />
-            <span className="sz-tip">ACCESS LOCKED</span>
+            Hall of Fame<span className="t30-lock" />
+            <span className="t30-tip">ACCESS LOCKED</span>
           </button>
           <button
-            className="sz-nav-tab sz-locked"
+            className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
             onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
           >
-            Community<span className="sz-lock" />
-            <span className="sz-tip">ACCESS LOCKED</span>
+            Community<span className="t30-lock" />
+            <span className="t30-tip">ACCESS LOCKED</span>
           </button>
           <button
-            className="sz-nav-tab sz-locked"
+            className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
             onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
           >
-            Tech30<span className="sz-lock" />
-            <span className="sz-tip">ACCESS LOCKED</span>
+            Tech30<span className="t30-lock" />
+            <span className="t30-tip">ACCESS LOCKED</span>
           </button>
           <button
-            className="sz-nav-tab sz-locked"
+            className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
             onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
           >
-            Games<span className="sz-lock" />
-            <span className="sz-tip">ACCESS LOCKED</span>
+            Games<span className="t30-lock" />
+            <span className="t30-tip">ACCESS LOCKED</span>
           </button>
         </div>
 
-        <div className="sz-nav-right">
-          <div className="sz-nav-prof-wrap" ref={wrapRef}>
+        <div className="t30-nav-right">
+          <div className="t30-nav-prof-wrap" ref={wrapRef}>
             <button
-              className="sz-nav-prof"
+              className="t30-nav-prof"
               aria-label="profile"
               onClick={() => setDropOpen((v) => !v)}
             >
@@ -257,21 +257,21 @@ export function Navbar({ onRegisterClick }: Props) {
       </nav>
 
       {mounted && createPortal(
-        <div ref={dropRef} className="sz-nav-drop" style={{ display: "none" }}>
-          <div className="sz-dd-head">NODE STATUS</div>
+        <div ref={dropRef} className="t30-nav-drop" style={{ display: "none" }}>
+          <div className="t30-dd-head">NODE STATUS</div>
           {isLoggedIn ? (
             <>
               <a
                 href="/profile"
-                className={`sz-dd-link${isProfile ? " sz-dd-active" : ""}`}
+                className={`t30-dd-link${isProfile ? " t30-dd-active" : ""}`}
                 onClick={() => setDropOpen(false)}
               >
                 View Credential <span>{isProfile ? "●" : "↗"}</span>
               </a>
-              <button className="sz-dd-lock">
+              <button className="t30-dd-lock">
                 Settings <span>LOCKED</span>
               </button>
-              <button className="sz-dd-lock">
+              <button className="t30-dd-lock">
                 Preferences <span>LOCKED</span>
               </button>
               <button onClick={handleSignOut}>
@@ -280,7 +280,7 @@ export function Navbar({ onRegisterClick }: Props) {
             </>
           ) : (
             <>
-              <button className="sz-dd-lock">
+              <button className="t30-dd-lock">
                 View Credential <span>LOCKED</span>
               </button>
               <button onClick={handleRegister}>

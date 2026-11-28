@@ -177,40 +177,40 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose, onSwitchToLogi
   return (
     <>
       <div
-        className={`sz-scrim${isOpen ? " sz-show" : ""}`}
+        className={`t30-scrim${isOpen ? " t30-show" : ""}`}
         onClick={onClose}
       />
       <div
-        className={`sz-enroll${isOpen ? " sz-show" : ""}`}
+        className={`t30-enroll${isOpen ? " t30-show" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="Enrollment"
         ref={modalRef}
       >
-        <div className="sz-enroll-inner">
-          <div className="sz-enroll-top">
-            <div className="sz-enroll-title">
+        <div className="t30-enroll-inner">
+          <div className="t30-enroll-top">
+            <div className="t30-enroll-title">
               SECURE ENROLLMENT
             </div>
-            <button className="sz-enroll-x" onClick={onClose} aria-label="close">
+            <button className="t30-enroll-x" onClick={onClose} aria-label="close">
               ✕
             </button>
           </div>
-          <div className="sz-enroll-prog">
-            <div className="sz-enroll-step">
+          <div className="t30-enroll-prog">
+            <div className="t30-enroll-step">
               STEP {String(cur + 1).padStart(2, "0")} / 05
             </div>
-            <div className="sz-enroll-segs">
+            <div className="t30-enroll-segs">
               {STEPS.map((_, i) => (
-                <span key={i} className={i <= cur ? "sz-on" : ""} />
+                <span key={i} className={i <= cur ? "t30-on" : ""} />
               ))}
             </div>
           </div>
-          <div className="sz-enroll-body" key={bodyKey}>
-            <div className="sz-enroll-kicker">{scrambledKicker}</div>
+          <div className="t30-enroll-body" key={bodyKey}>
+            <div className="t30-enroll-kicker">{scrambledKicker}</div>
             {step.kind === "text" ? (
               <>
-                <div className="sz-enroll-field">
+                <div className="t30-enroll-field">
                   <input
                     ref={inputRef}
                     type={step.it}
@@ -227,19 +227,19 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose, onSwitchToLogi
                     spellCheck={false}
                   />
                 </div>
-                <div className={`sz-enroll-err${err ? " sz-show" : ""}`}>
+                <div className={`t30-enroll-err${err ? " t30-show" : ""}`}>
                   {scrambledErr}
                 </div>
-                <button className="sz-enroll-next" onClick={handleNext} onMouseEnter={() => setNextScramKey((k) => k + 1)}>
+                <button className="t30-enroll-next" onClick={handleNext} onMouseEnter={() => setNextScramKey((k) => k + 1)}>
                   <span>{scrambledNext}</span>
                 </button>
               </>
             ) : (
-              <div className="sz-enroll-chips">
+              <div className="t30-enroll-chips">
                 {step.opts.map((o) => (
                   <button
                     key={o}
-                    className={`sz-enroll-chip${data[step.key] === o ? " sz-sel" : ""}`}
+                    className={`t30-enroll-chip${data[step.key] === o ? " t30-sel" : ""}`}
                     onClick={() => handleChip(step.key, o)}
                   >
                     {o}
@@ -248,19 +248,19 @@ export function EnrollModal({ isOpen, initialEmail = "", onClose, onSwitchToLogi
               </div>
             )}
           </div>
-          <div className="sz-enroll-nav">
+          <div className="t30-enroll-nav">
             <button
-              className={`sz-enroll-back${cur === 0 ? " sz-hide" : ""}`}
+              className={`t30-enroll-back${cur === 0 ? " t30-hide" : ""}`}
               onClick={() => { if (cur > 0) setCur((c) => c - 1); }}
             >
               ← BACK
             </button>
             {onSwitchToLogin ? (
-              <button className="sz-enroll-switch" onClick={onSwitchToLogin}>
+              <button className="t30-enroll-switch" onClick={onSwitchToLogin}>
                 Returning node (Login)&nbsp;→
               </button>
             ) : (
-              <div className="sz-enroll-hint">CHANNEL OPEN · DO NOT BROADCAST</div>
+              <div className="t30-enroll-hint">CHANNEL OPEN · DO NOT BROADCAST</div>
             )}
           </div>
         </div>

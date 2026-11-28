@@ -42,12 +42,12 @@ export function GateForm({ gateRef, emailRef, sent, setSent, onOpen, isLoggedIn,
         <form
           id="form"
           autoComplete="off"
-          className="sz-transit-form"
+          className="t30-transit-form"
           onSubmit={(e) => { e.preventDefault(); onTransit?.(); }}
         >
           <button
             type="submit"
-            className="sz-transit-btn"
+            className="t30-transit-btn"
             onMouseEnter={() => setScramKey((k) => k + 1)}
           >
             <span>{transitLabel}</span>
@@ -102,7 +102,7 @@ export function GateForm({ gateRef, emailRef, sent, setSent, onOpen, isLoggedIn,
           />
           <button
             type="submit"
-            className="sz-transit-btn"
+            className="t30-transit-btn"
             style={{ padding: "0 22px", width: "auto" }}
             onMouseEnter={() => setTxScramKey((k) => k + 1)}
           >
