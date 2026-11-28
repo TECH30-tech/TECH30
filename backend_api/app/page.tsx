@@ -8,7 +8,7 @@ export default function LandingPage() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <p className="text-xl font-bold text-brand-600">Socializ</p>
+        <p className="text-xl font-bold text-brand-600">TECH30</p>
         <Link href="/login" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
           Sign in
         </Link>
@@ -19,12 +19,12 @@ export default function LandingPage() {
           One identity. <span className="text-brand-600">Every community.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-600">
-          Socializ connects KIIT Hub, TECH 30, and Socializ Games under a single membership:
+          TECH30 connects KIIT Hub and TECH30 Games under a single membership:
           one card, one profile, one place to track everything you build.
         </p>
         <div className="mt-8 flex justify-center gap-3">
           <Link href="/login" className={cn(buttonVariants({ size: 'lg' }))}>
-            Join Socializ
+            Join TECH30
           </Link>
           <Link
             href="#products"
@@ -58,7 +58,7 @@ export default function LandingPage() {
 
       <footer className="border-t bg-white">
         <div className="mx-auto max-w-6xl px-6 py-6 text-sm text-slate-500">
-          © {new Date().getFullYear()} Socializ
+          © {new Date().getFullYear()} TECH30
         </div>
       </footer>
     </main>

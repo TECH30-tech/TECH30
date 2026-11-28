@@ -35,7 +35,7 @@ export function MembershipCard({ card }: Props) {
         <div className="p-6">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-white/70">Socializ Member</p>
+              <p className="text-xs uppercase tracking-wider text-white/70">TECH30 Member</p>
               <p className="mt-1 font-mono text-sm">{card.membership_id}</p>
             </div>
             <div className="text-right text-xs text-white/70">

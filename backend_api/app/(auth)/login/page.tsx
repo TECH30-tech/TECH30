@@ -16,7 +16,7 @@ export default async function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Sign in to Socializ</CardTitle>
+          <CardTitle>Sign in to TECH30</CardTitle>
           <CardDescription>Welcome back. Use email or Google.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

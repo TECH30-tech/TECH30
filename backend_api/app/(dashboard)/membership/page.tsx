@@ -12,7 +12,7 @@ export default function MembershipPage() {
     <div className="max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Membership</h1>
-        <p className="text-sm text-slate-500">Your Socializ membership card.</p>
+        <p className="text-sm text-slate-500">Your TECH30 membership card.</p>
       </div>
 
       {error && (
@@ -28,7 +28,7 @@ export default function MembershipPage() {
           <CardHeader>
             <CardTitle>No card yet</CardTitle>
             <CardDescription>
-              Generate your Socializ membership card with a unique member ID.
+              Generate your TECH30 membership card with a unique member ID.
             </CardDescription>
           </CardHeader>
           <CardContent>

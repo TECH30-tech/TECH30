@@ -36,7 +36,7 @@ export default async function ProfilePage() {
     <div className="max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Profile</h1>
-        <p className="text-sm text-slate-500">Update how you appear across Socializ.</p>
+        <p className="text-sm text-slate-500">Update how you appear across TECH30.</p>
       </div>
       <Card>
         <CardHeader>

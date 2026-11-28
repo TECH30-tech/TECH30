@@ -3,7 +3,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Socializ',
+  title: 'TECH30',
   description: 'Centralized landing platform connecting community products.',
 };
 

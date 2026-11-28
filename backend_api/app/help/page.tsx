@@ -5,8 +5,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export const metadata = {
-  title: 'API Reference | Socializ',
-  description: 'Routes, auth, rate limits, request and response shapes for the Socializ API.',
+  title: 'API Reference | TECH30',
+  description: 'Routes, auth, rate limits, request and response shapes for the TECH30 API.',
 };
 
 interface Endpoint {
@@ -273,11 +273,11 @@ export default function HelpPage() {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
           <div>
             <Link href="/" className="text-sm font-medium text-slate-500 hover:text-slate-900">
-              ← Socializ
+              ← TECH30
             </Link>
             <h1 className="mt-1 text-3xl font-bold">API Reference</h1>
             <p className="mt-1 text-sm text-slate-500">
-              Routes, auth, rate limits, and response shapes for the Socializ API.
+              Routes, auth, rate limits, and response shapes for the TECH30 API.
             </p>
           </div>
           <Link
