@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MemberStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { defineRoute, notFound } from '@/lib/http';
 import type { MembershipCard } from '@/types/membership';
@@ -10,8 +11,11 @@ const paramsSchema = z.object({
 
 export const GET = defineRoute<MembershipCard, z.infer<typeof paramsSchema>>(
   async ({ params }) => {
-    const profile = await prisma.profile.findUnique({
-      where: { memberId: params.id },
+    const profile = await prisma.profile.findFirst({
+      where: {
+        memberId: params.id,
+        status: { in: [MemberStatus.member, MemberStatus.probationary] },
+      },
       include: { memberships: { include: { community: true } } },
     });
     if (!profile) notFound('Membership card not found');
