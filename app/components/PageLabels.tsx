@@ -1,4 +1,5 @@
 interface Props {
+  kicker: string[];
   bottomLine: string;
 }
 
@@ -16,11 +17,11 @@ const labelStyle = {
   fontFamily: "'Space Mono', ui-monospace, monospace",
 };
 
-export function PageLabels({ bottomLine }: Props) {
+export function PageLabels({ kicker, bottomLine }: Props) {
   return (
     <>
       <div className="t30-label-top" style={{ ...labelStyle, top: 74 }}>
-        TRANSMISSION 00 &nbsp;//&nbsp; ENCRYPTED FEED &nbsp;//&nbsp; ▮▮▮ KHZ
+        {kicker.join(" \u00a0//\u00a0 ")}
       </div>
       <div className="t30-label-bottom" style={{ ...labelStyle, bottom: 24 }}>
         {bottomLine}

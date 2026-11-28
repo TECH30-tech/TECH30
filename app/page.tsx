@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { STATUS_LINES, BOTTOM_LINES } from "./lib/constants";
+import { HOME_COPY, type HomePhase } from "./lib/homeContent";
 import { pickWeighted } from "./lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useBootReveal } from "./hooks/useBootReveal";
@@ -21,16 +21,22 @@ import { Navbar } from "./components/Navbar";
 
 export default function Home() {
   const router = useRouter();
-  const [statusLine, setStatusLine] = useState(STATUS_LINES[0].text);
-  const [bottomLine, setBottomLine] = useState(BOTTOM_LINES[0].text);
+  const [phase, setPhase] = useState<HomePhase>("lost");
+  const [lines, setLines] = useState(() => ({
+    lost: { status: HOME_COPY.lost.statusLines[0].text, bottom: HOME_COPY.lost.bottomLines[0].text },
+    live: { status: HOME_COPY.live.statusLines[0].text, bottom: HOME_COPY.live.bottomLines[0].text },
+  }));
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const showLive = useCallback(() => setPhase("live"), []);
 
   // Random picks run after mount so the server and client first renders match
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect */
-    setStatusLine(pickWeighted(STATUS_LINES).text);
-    setBottomLine(pickWeighted(BOTTOM_LINES).text);
-    /* eslint-enable react-hooks/set-state-in-effect */
+    const pick = ({ statusLines, bottomLines }: typeof HOME_COPY.lost) => ({
+      status: pickWeighted(statusLines).text,
+      bottom: pickWeighted(bottomLines).text,
+    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLines({ lost: pick(HOME_COPY.lost), live: pick(HOME_COPY.live) });
   }, []);
 
   useEffect(() => {
@@ -58,7 +64,7 @@ export default function Home() {
   const watchCountRef = useRef<HTMLSpanElement>(null);
 
   useBootReveal({ scanRef, coverRef, headlineRef, statusRef, redactedRef, gateRef });
-  useHeroGlitch(headlineRef);
+  useHeroGlitch(headlineRef, showLive);
   useStatusDot();
   useWatchCounter(watchCountRef);
 
@@ -67,7 +73,7 @@ export default function Home() {
       <Navbar />
       <BackgroundLayers coverRef={coverRef} scanRef={scanRef} />
       <CornerBrackets />
-      <PageLabels bottomLine={bottomLine} />
+      <PageLabels kicker={HOME_COPY[phase].kicker} bottomLine={lines[phase].bottom} />
 
       <main style={{
         position: "relative",
@@ -80,8 +86,11 @@ export default function Home() {
         textAlign: "center",
         padding: "120px 24px",
       }}>
-        <Headline headlineRef={headlineRef} />
-        <StatusBar statusRef={statusRef} statusLine={statusLine} />
+        <Headline headlineRef={headlineRef} lines={HOME_COPY[phase].headline} />
+        <p className="sr-only" aria-live="polite">
+          {phase === "live" ? HOME_COPY.liveAnnouncement : ""}
+        </p>
+        <StatusBar statusRef={statusRef} statusLine={lines[phase].status} />
         <RedactedBars redactedRef={redactedRef} />
         <GateForm
           gateRef={gateRef}

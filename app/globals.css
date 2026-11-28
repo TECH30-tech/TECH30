@@ -95,6 +95,7 @@ body {
   white-space: nowrap;
   overflow: visible;
   will-change: transform, opacity, clip-path;
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
