@@ -31,6 +31,24 @@ const SAMPLE: Member = {
   issued: Date.now(),
 };
 
+const BRANCH_OPTS = ["CSE", "IT", "ECE", "EEE", "MECH", "CIVIL", "DESIGN", "OTHER"];
+const YEAR_OPTS = ["1ST", "2ND", "3RD", "4TH", "ALUMNI"];
+const ROLE_OPTS = [
+  "WEB DEV", "ANDROID", "CYBERSEC", "UI/UX", "ML/AI", "GAME DEV", "CLOUD", "OTHER",
+];
+
+interface FormState {
+  name: string;
+  headline: string;
+  bio: string;
+  branch: string;
+  year: string;
+  role: string;
+  links: string[];
+}
+
+type SaveState = "idle" | "saving" | "saved" | "error";
+
 function Skel({ w, h }: { w: string; h: string }) {
   return <span className="t30-skel" style={{ width: w, height: h }} />;
 }
@@ -56,6 +74,20 @@ export default function ProfileClient() {
   const [sigilScramKey, setSigilScramKey] = useState(0);
   const [returnScramKey, setReturnScramKey] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
+
+  const [form, setForm] = useState<FormState>({
+    name: "",
+    headline: "",
+    bio: "",
+    branch: "",
+    year: "",
+    role: "",
+    links: [],
+  });
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [saveError, setSaveError] = useState("");
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hasLoadedForm, setHasLoadedForm] = useState(false);
   const scrambledDl = useScramble("Download Credential", dlScramKey, 280);
   const scrambledCopy = useScramble("Copy Handle", copyScramKey, 260);
   const scrambledSigil = useScramble("Customize Sigil", sigilScramKey, 260);
@@ -85,11 +117,29 @@ export default function ProfileClient() {
 
         const idg = genIdentity(M.name || profile.email, M.email);
         const memberId = M.memberId || idg.memberId;
-        const handle = M.handle || idg.handle;
+        const handle = memberId
+          ? `${BRAND_HANDLE_PREFIX}${memberId}`
+          : M.handle || idg.handle;
         const cohort = M.cohort || idg.cohort;
         const H = idg.hash;
 
         setIdData({ memberId, handle, cohort, hash: H });
+
+        const yearOpt =
+          profile.year && profile.year >= 1 && profile.year <= 4
+            ? YEAR_OPTS[profile.year - 1]
+            : "";
+
+        setForm({
+          name: profile.name || "",
+          headline: profile.headline || "",
+          bio: profile.bio || "",
+          branch: profile.branch || "",
+          year: yearOpt,
+          role: profile.role || "",
+          links: profile.links || [],
+        });
+        setHasLoadedForm(true);
 
         // sigil (5x5 mirrored from hash)
         const cells: boolean[] = [];
@@ -121,6 +171,83 @@ export default function ProfileClient() {
 
     load();
   }, []);
+
+  async function saveProfile(override?: Partial<FormState & { customSigil?: boolean[] }>) {
+    const base = { ...form, ...override };
+    const name = base.name.trim();
+    if (name.length < 2) {
+      setSaveError("Name is required");
+      setSaveState("error");
+      return;
+    }
+
+    const yearNum = base.year && base.year !== "ALUMNI" ? parseInt(base.year, 10) || null : null;
+    const payload: Record<string, unknown> = { name };
+    if (base.headline.trim()) payload.headline = base.headline.trim();
+    else payload.headline = null;
+    if (base.bio.trim()) payload.bio = base.bio.trim();
+    else payload.bio = null;
+    if (base.branch) payload.branch = base.branch;
+    else payload.branch = null;
+    if (yearNum) payload.year = yearNum;
+    else payload.year = null;
+    if (base.role) payload.role = base.role;
+    else payload.role = null;
+    if (base.links !== undefined) payload.links = base.links.map((l) => l.trim()).filter(Boolean);
+    if (override?.customSigil !== undefined) payload.custom_sigil = override.customSigil;
+
+    setSaveState("saving");
+    setSaveError("");
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error?.message || "Save failed");
+
+      const p = json?.data?.profile;
+      if (p) {
+        setMember((prev) => ({
+          ...prev,
+          name: p.name || prev.name,
+          branch: p.branch || "",
+          year: p.year ? String(p.year) : "",
+          role: p.role || "",
+          avatarUrl: p.avatar_url || prev.avatarUrl,
+          customSigil: p.custom_sigil?.length === 25 ? p.custom_sigil : prev.customSigil,
+        }));
+        if (p.membership_id) {
+          setIdData((prev) => ({
+            ...prev,
+            memberId: p.membership_id,
+            handle: `${BRAND_HANDLE_PREFIX}${p.membership_id}`,
+          }));
+        }
+        setSigilCells(
+          p.custom_sigil?.length === 25 ? p.custom_sigil : hashSigilRef.current
+        );
+      }
+      setSaveState("saved");
+      setTimeout(() => setSaveState((s) => (s === "saved" ? "idle" : s)), 1500);
+    } catch (err) {
+      setSaveState("error");
+      setSaveError(err instanceof Error ? err.message : "Save failed");
+    }
+  }
+
+  useEffect(() => {
+    if (!hasLoadedForm) return;
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = setTimeout(() => {
+      saveTimeoutRef.current = null;
+      saveProfile();
+    }, 1000);
+    return () => {
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, [form]);
 
   async function downloadCard() {
     const canvas = canvasRef.current;
@@ -277,6 +404,121 @@ export default function ProfileClient() {
             <div className="t30-ro-row"><span className="t30-k">Handle</span><span className="t30-v t30-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
             <div className="t30-ro-row"><span className="t30-k">Cohort</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
           </div>
+          <div className="t30-edit-section">
+            <div className="t30-ro-kick" style={{ marginTop: 18 }}>// EDIT NODE</div>
+
+            <div className="t30-enroll-field">
+              <input
+                type="text"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="NAME"
+              />
+            </div>
+            <div className="t30-enroll-field">
+              <input
+                type="text"
+                value={form.headline}
+                onChange={(e) => setForm((f) => ({ ...f, headline: e.target.value }))}
+                placeholder="HEADLINE"
+              />
+            </div>
+            <div className="t30-enroll-field">
+              <textarea
+                value={form.bio}
+                onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
+                placeholder="BIO"
+                rows={3}
+              />
+            </div>
+
+            <div style={{ marginBottom: 10 }}>
+              <div className="t30-edit-chip-label">BRANCH</div>
+              <div className="t30-enroll-chips">
+                {BRANCH_OPTS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    className={`t30-enroll-chip${form.branch === opt ? " t30-sel" : ""}`}
+                    onClick={() => setForm((f) => ({ ...f, branch: f.branch === opt ? "" : opt }))}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ marginBottom: 10 }}>
+              <div className="t30-edit-chip-label">YEAR</div>
+              <div className="t30-enroll-chips">
+                {YEAR_OPTS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    className={`t30-enroll-chip${form.year === opt ? " t30-sel" : ""}`}
+                    onClick={() => setForm((f) => ({ ...f, year: f.year === opt ? "" : opt }))}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ marginBottom: 14 }}>
+              <div className="t30-edit-chip-label">ROLE</div>
+              <div className="t30-enroll-chips">
+                {ROLE_OPTS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    className={`t30-enroll-chip${form.role === opt ? " t30-sel" : ""}`}
+                    onClick={() => setForm((f) => ({ ...f, role: f.role === opt ? "" : opt }))}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="t30-edit-links">
+              <div className="t30-edit-chip-label">LINKS</div>
+              {form.links.map((link, i) => (
+                <div key={i} className="t30-edit-link-row">
+                  <input
+                    type="url"
+                    value={link}
+                    onChange={(e) => {
+                      const links = [...form.links];
+                      links[i] = e.target.value;
+                      setForm((f) => ({ ...f, links }));
+                    }}
+                    placeholder="https://"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, links: f.links.filter((_, idx) => idx !== i) }))}
+                    aria-label="remove link"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              {form.links.length < 3 && (
+                <button
+                  type="button"
+                  className="t30-edit-add"
+                  onClick={() => setForm((f) => ({ ...f, links: [...f.links, ""] }))}
+                >
+                  + ADD LINK
+                </button>
+              )}
+            </div>
+
+            <div className={`t30-save-status${saveState === "error" ? " t30-err" : ""}`}>
+              {saveState === "saving" && "SAVING…"}
+              {saveState === "saved" && "SAVED"}
+              {saveState === "error" && (saveError || "SAVE FAILED")}
+            </div>
+          </div>
+
           <div className="t30-ro-actions">
             <button className="t30-btn t30-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
               <span>{scrambledDl}</span> <span className="t30-x">{dlLabel}</span>
@@ -304,8 +546,8 @@ export default function ProfileClient() {
         isOpen={editorOpen}
         defaultSigil={hashSigilRef.current}
         onSave={(newSigil) => {
-          // shortcut: sigil is held in component state only until Phase 5 persists it.
           setSigilCells(newSigil);
+          saveProfile({ customSigil: newSigil });
           setEditorOpen(false);
         }}
         onClose={() => setEditorOpen(false)}

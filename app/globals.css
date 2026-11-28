@@ -489,6 +489,34 @@ body.modal-open main {
 .t30-ro-note { margin-top: 18px; font-size: 9.5px; letter-spacing: 0.14em; line-height: 1.9; color: rgba(233,231,224,0.28); }
 .t30-ro-note .t30-lk { color: rgba(233,231,224,0.45); }
 
+/* Profile edit panel */
+.t30-edit-section { margin-top: 10px; border-top: 1px solid rgba(233,231,224,0.1); padding-top: 16px; }
+.t30-edit-section .t30-enroll-field { margin-bottom: 14px; }
+.t30-edit-section .t30-enroll-field input,
+.t30-edit-section .t30-enroll-field textarea {
+  width: 100%; background: transparent; border: none;
+  border-bottom: 1px solid rgba(233,231,224,0.22); outline: none;
+  color: #e9e7e0; font-family: var(--font-mono); font-size: 14px;
+  letter-spacing: 0.04em; padding: 8px 0 10px; resize: none;
+}
+.t30-edit-section .t30-enroll-field textarea { line-height: 1.5; }
+.t30-edit-section .t30-enroll-field input::placeholder,
+.t30-edit-section .t30-enroll-field textarea::placeholder { color: rgba(233,231,224,0.2); text-transform: uppercase; font-size: 12px; letter-spacing: 0.12em; }
+.t30-edit-section .t30-enroll-field input:focus,
+.t30-edit-section .t30-enroll-field textarea:focus { border-bottom-color: rgba(233,231,224,0.55); }
+.t30-edit-chip-label { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(233,231,224,0.35); margin-bottom: 8px; font-family: var(--font-mono); }
+.t30-edit-links { margin-top: 14px; }
+.t30-edit-link-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.t30-edit-link-row input { flex: 1; background: transparent; border: none; border-bottom: 1px solid rgba(233,231,224,0.22); outline: none; color: #e9e7e0; font-family: var(--font-mono); font-size: 13px; padding: 8px 0; }
+.t30-edit-link-row input::placeholder { color: rgba(233,231,224,0.2); }
+.t30-edit-link-row input:focus { border-bottom-color: rgba(233,231,224,0.55); }
+.t30-edit-link-row button { background: transparent; border: none; color: rgba(233,231,224,0.4); font-size: 18px; line-height: 1; cursor: pointer; }
+.t30-edit-link-row button:hover { color: #e9e7e0; }
+.t30-edit-add { background: transparent; border: 1px solid rgba(233,231,224,0.13); color: rgba(233,231,224,0.55); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; padding: 8px 12px; cursor: pointer; }
+.t30-edit-add:hover { border-color: rgba(233,231,224,0.35); color: #e9e7e0; }
+.t30-save-status { margin-top: 12px; font-size: 10px; letter-spacing: 0.16em; color: rgba(233,231,224,0.45); min-height: 14px; font-family: var(--font-mono); }
+.t30-save-status.t30-err { color: oklch(0.70 0.20 32); }
+
 @media (max-width: 600px) {
   .t30-wrap { gap: 40px; padding: 96px 22px 64px; }
   .t30-ro-head { font-size: 42px; }

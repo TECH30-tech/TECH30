@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { defineRoute, notFound, validate } from '@/lib/http';
 import { profileSchema } from '@/lib/validations/profile';
@@ -61,19 +62,22 @@ export const PATCH = defineRoute(
     const body = await request.json().catch(() => null);
     const input = validate(profileSchema, body);
 
+    // Only update the fields that were actually sent. This keeps autosave
+    // from nulling out fields the user is not currently editing.
+    const data: Prisma.ProfileUpdateInput = {};
+    if (input.name !== undefined) data.name = input.name;
+    if (input.branch !== undefined) data.branch = input.branch;
+    if (input.year !== undefined) data.year = input.year;
+    if (input.role !== undefined) data.role = input.role;
+    if (input.interests !== undefined) data.interests = input.interests;
+    if (input.headline !== undefined) data.headline = input.headline;
+    if (input.bio !== undefined) data.bio = input.bio;
+    if (input.links !== undefined) data.links = input.links;
+    if (input.custom_sigil !== undefined) data.customSigil = input.custom_sigil;
+
     const updated = await prisma.profile.update({
       where: { id: user!.id },
-      data: {
-        name: input.name,
-        branch: input.branch ?? null,
-        year: input.year ?? null,
-        role: input.role ?? null,
-        interests: input.interests ?? [],
-        headline: input.headline ?? null,
-        bio: input.bio ?? null,
-        links: input.links ?? [],
-        customSigil: input.custom_sigil ?? [],
-      },
+      data,
     });
 
     return {
