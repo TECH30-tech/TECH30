@@ -4,7 +4,7 @@ import { BRAND_HANDLE_PREFIX } from "./constants";
 export function genIdentity(name: string, email: string) {
   const h = hashStr((name + '|' + email).toLowerCase());
   const hex = h.toString(16).toUpperCase().padStart(8, '0');
-  const memberId = 'SZ-' + hex.slice(0, 4) + '-' + (1000 + (h % 9000));
+  const memberId = 'T30-' + hex.slice(0, 4) + '-' + (1000 + (h % 9000));
   const first =
     ((name || '').trim().split(/\s+/)[0] || 'node')
       .toLowerCase()
