@@ -5,6 +5,7 @@ import { genIdentity } from "../lib/identity";
 import { updateMemberSigil } from "../lib/auth";
 import { formatIssuedDate } from "../lib/utils";
 import { drawCard } from "../lib/canvas";
+import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "../lib/constants";
 import { Navbar } from "../components/Navbar";
 import { SigilEditor } from "./SigilEditor";
 
@@ -128,7 +129,7 @@ export default function ProfileClient() {
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `socializz-${idData.memberId || "card"}.png`;
+      a.download = `tech30-${idData.memberId || "card"}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -200,7 +201,7 @@ export default function ProfileClient() {
         <div className="sz-card sz-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
           <span aria-hidden className="sz-card-glow" />
           <div className="sz-c-top">
-            <div className="sz-c-brand">SOCIALIZZ</div>
+            <div className="sz-c-brand">TECH30</div>
             <div className="sz-c-status">
               <span className="sz-d" /> ACTIVE NODE
             </div>
@@ -220,7 +221,7 @@ export default function ProfileClient() {
             </div>
           </div>
           <div className="sz-c-name" style={{ minHeight: "50px" }}>{loaded ? <Val>{member.name ? member.name.toUpperCase() : "—"}</Val> : <Skel w="160px" h="46px" />}</div>
-          <div className="sz-c-handle">{loaded ? <Val>{idData.handle || "socializz.in/v/—"}</Val> : <Skel w="140px" h="11px" />}</div>
+          <div className="sz-c-handle">{loaded ? <Val>{idData.handle || `${BRAND_HANDLE_PREFIX}—`}</Val> : <Skel w="140px" h="11px" />}</div>
           <div className="sz-c-div" />
           <div className="sz-c-fields">
             <div className="sz-c-field"><span className="sz-k">BRANCH</span><span className="sz-v">{loaded ? <Val>{member.branch || "—"}</Val> : <Skel w="38px" h="13px" />}</span></div>
@@ -238,7 +239,7 @@ export default function ProfileClient() {
             ))}
           </div>
           <div className="sz-c-foot">
-            <span>SOCIALIZZ.IN</span><span>DO NOT DUPLICATE</span>
+            <span>{BRAND_DOMAIN.toUpperCase()}</span><span>DO NOT DUPLICATE</span>
           </div>
         </div>
 

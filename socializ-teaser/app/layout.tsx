@@ -20,6 +20,18 @@ const spaceMono = Space_Mono({
 
 export const metadata: Metadata = {
   title: "—— // ENCRYPTED FEED",
+  description: "TECH30 — encrypted signal feed and early-access member portal.",
+  openGraph: {
+    title: "TECH30 // ENCRYPTED FEED",
+    description: "TECH30 — encrypted signal feed and early-access member portal.",
+    siteName: "TECH30",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "TECH30 // ENCRYPTED FEED",
+    description: "TECH30 — encrypted signal feed and early-access member portal.",
+  },
 };
 
 export default function RootLayout({

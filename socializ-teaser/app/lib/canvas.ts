@@ -1,3 +1,5 @@
+import { BRAND_DOMAIN } from "./constants";
+
 export type CardMember = {
   name: string;
   email: string;
@@ -66,7 +68,7 @@ export function drawCard(
   ctx.fillStyle = fg;
   ctx.font = '700 30px "Space Mono", monospace';
   ctx.textAlign = "left";
-  ctx.fillText("SOCIALIZZ", P, 84);
+  ctx.fillText("TECH30", P, 84);
   ctx.font = '400 16px "Space Mono", monospace';
   ctx.fillStyle = dim;
   ctx.textAlign = "right";
@@ -181,7 +183,7 @@ export function drawCard(
   ctx.textAlign = "left";
   ctx.font = '400 14px "Space Mono", monospace';
   ctx.fillStyle = "rgba(233,231,224,0.35)";
-  ctx.fillText("SOCIALIZZ.IN", P, H - 44);
+  ctx.fillText(BRAND_DOMAIN.toUpperCase(), P, H - 44);
   ctx.textAlign = "right";
   ctx.fillText("DO NOT DUPLICATE", W - P, H - 44);
 }

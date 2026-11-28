@@ -1,5 +1,9 @@
 export { pickWeighted } from "./utils";
 
+// Ownership of tech30.in is unverified.
+export const BRAND_DOMAIN = "tech30.in";
+export const BRAND_HANDLE_PREFIX = `${BRAND_DOMAIN}/v/`;
+
 export const redactedBars = [
   { width: 64, thin: false },
   { width: 120, thin: true },

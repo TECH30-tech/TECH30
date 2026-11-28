@@ -102,7 +102,7 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
     }
 
     const originalTexts = ["LOST IN", "TRANSMISSION"];
-    const transitionedTexts = ["SOCIALIZZ", "COMING SOON"];
+    const transitionedTexts = ["TECH30", "COMING SOON"];
     let isTransitioned = false;
     let transitioning = false;
 
@@ -263,7 +263,7 @@ export function useHeroGlitch(headlineRef: RefObject<HTMLHeadingElement | null>)
       setTimeout(() => fireGlitch(2.0), jitter(160, 18));
     }, jitter(1100, 45));
 
-    // Mega transition — fires ~400ms after Burst 1 settles, morphs text to "SOCIALIZZ COMING SOON"
+    // Mega transition — fires ~400ms after Burst 1 settles, morphs text to "TECH30 COMING SOON"
     const megaTimer = setTimeout(() => {
       if (!transitioning) {
         transitioning = true;

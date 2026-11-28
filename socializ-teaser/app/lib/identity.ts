@@ -1,4 +1,5 @@
 import { hashStr } from "./utils";
+import { BRAND_HANDLE_PREFIX } from "./constants";
 
 export function genIdentity(name: string, email: string) {
   const h = hashStr((name + '|' + email).toLowerCase());
@@ -8,7 +9,7 @@ export function genIdentity(name: string, email: string) {
     ((name || '').trim().split(/\s+/)[0] || 'node')
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '') || 'node';
-  const handle = 'socializz.in/v/' + first + '-' + (100 + (h % 900));
+  const handle = BRAND_HANDLE_PREFIX + first + '-' + (100 + (h % 900));
   const cohort = new Date().getFullYear();
   return { memberId, handle, cohort, hash: h };
 }

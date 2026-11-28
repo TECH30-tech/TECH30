@@ -199,7 +199,7 @@ export function Navbar({ onRegisterClick }: Props) {
         <div className="sz-nav-tabs">
           <a className="sz-nav-tab sz-brand sz-active" href="/">
             <span className="sz-nav-brandsig" />
-            SOCIALIZ
+            TECH30
           </a>
           <button
             className="sz-nav-tab sz-locked"
