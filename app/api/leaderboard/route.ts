@@ -1,3 +1,4 @@
+import { MemberStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { defineRoute } from '@/lib/http';
 
@@ -13,7 +14,10 @@ export const GET = defineRoute(async ({ request }) => {
   const communitySlug = searchParams.get('community');
 
   const rows = await prisma.leaderboardScore.findMany({
-    where: communitySlug ? { community: { slug: communitySlug } } : undefined,
+    where: {
+      ...(communitySlug ? { community: { slug: communitySlug } } : {}),
+      user: { status: { in: [MemberStatus.member, MemberStatus.probationary] } },
+    },
     include: { user: { select: { name: true } } },
     orderBy: { totalPoints: 'desc' },
     take: 20,
