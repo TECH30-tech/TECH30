@@ -10,3 +10,14 @@ export const statusChangeSchema = z
   .strict();
 
 export type StatusChangeInput = z.infer<typeof statusChangeSchema>;
+
+export const adminChangeSchema = z
+  .object({
+    isAdmin: z.boolean({
+      message: 'isAdmin must be true or false',
+    }),
+  })
+  .strict();
+
+export type AdminChangeInput = z.infer<typeof adminChangeSchema>;
+
