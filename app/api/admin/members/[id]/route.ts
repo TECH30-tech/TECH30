@@ -1,5 +1,5 @@
-import { defineRoute, validate } from '@/lib/http';
-import { requireAdmin } from '@/lib/guards';
+import { defineRoute, validate, badRequest } from '@/lib/http';
+import { requireAdmin, canChangeStatus } from '@/lib/guards';
 import { statusChangeSchema } from '@/lib/validations/admin';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
@@ -15,6 +15,15 @@ const paramsSchema = z.object({
 export const PATCH = defineRoute<unknown, AdminMemberParams>(
   async ({ request, params, user }) => {
     await requireAdmin(user?.id);
+
+    const target = await prisma.profile.findUnique({
+      where: { id: params.id },
+      select: { id: true, isOwner: true },
+    });
+
+    if (!target || !canChangeStatus(user!.id, target)) {
+      badRequest('This status cannot be changed');
+    }
 
     const body = await request.json();
     const { status } = validate(statusChangeSchema, body);

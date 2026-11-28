@@ -143,6 +143,10 @@ export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
     );
   }
 
+  function canChangeStatus(row: AdminProfile) {
+    return row.id !== currentUserId && !row.isOwner;
+  }
+
   return (
     <main
       style={{
@@ -293,7 +297,7 @@ export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-                {BUTTONS[tab].map((b) => (
+                {canChangeStatus(r) && BUTTONS[tab].map((b) => (
                   <button
                     key={b.label}
                     disabled={busyId === r.id}
@@ -315,6 +319,19 @@ export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
                     {b.label}
                   </button>
                 ))}
+                {!canChangeStatus(r) && (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      letterSpacing: "0.14em",
+                      color: "rgba(233,231,224,0.35)",
+                      alignSelf: "center",
+                      padding: "0 8px",
+                    }}
+                  >
+                    {r.id === currentUserId ? "YOU" : "PROTECTED"}
+                  </span>
+                )}
                 {canManageAdmin(r) && (
                   <button
                     disabled={busyId === r.id}

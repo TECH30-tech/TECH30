@@ -44,3 +44,12 @@ export async function requireOwner(userId: string | null | undefined): Promise<v
     notFound();
   }
 }
+
+interface StatusTarget {
+  id: string;
+  isOwner: boolean;
+}
+
+export function canChangeStatus(actorId: string, target: StatusTarget): boolean {
+  return actorId !== target.id && !target.isOwner;
+}
