@@ -24,7 +24,6 @@ export function GoogleLoginButton() {
   return (
     <Button
       type="button"
-      variant="outline"
       className="w-full"
       onClick={handleClick}
       disabled={loading}

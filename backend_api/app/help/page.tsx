@@ -311,9 +311,7 @@ export default function HelpPage() {
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                <strong>Auth</strong> is cookie-based (Supabase Auth). Browser clients sign in via{' '}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5">supabase.auth.signInWithPassword</code>{' '}
-                or{' '}
+                <strong>Auth</strong> is cookie-based (Supabase Auth). Browser clients sign in with Google via{' '}
                 <code className="rounded bg-slate-100 px-1.5 py-0.5">signInWithOAuth</code>.
                 Server routes read the session from cookies.
               </li>
