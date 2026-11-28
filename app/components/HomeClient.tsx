@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { STATUS_LINES, BOTTOM_LINES } from "../lib/constants";
-import { pickWeighted } from "../lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useBootReveal } from "../hooks/useBootReveal";
 import { useHeroGlitch } from "../hooks/useHeroGlitch";
@@ -18,10 +16,13 @@ import { RedactedBars } from "./RedactedBars";
 import { GateForm } from "./GateForm";
 import { WatchingCounter } from "./WatchingCounter";
 
-export function HomeClient() {
+interface HomeClientProps {
+  statusLine: string;
+  bottomLine: string;
+}
+
+export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
   const router = useRouter();
-  const [statusLine] = useState(() => pickWeighted(STATUS_LINES).text);
-  const [bottomLine] = useState(() => pickWeighted(BOTTOM_LINES).text);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
