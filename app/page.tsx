@@ -3,6 +3,8 @@ import { getIsAdmin } from "@/lib/guards";
 import { Navbar } from "./components/Navbar";
 import { HomeClient } from "./components/HomeClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
