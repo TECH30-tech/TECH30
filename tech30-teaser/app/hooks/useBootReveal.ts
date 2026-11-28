@@ -32,7 +32,9 @@ export function useBootReveal({
     // context + revert: Strict Mode re-runs effects, and a second from() on a hidden h1 would stick at 0
     const ctx = gsap.context(() => {
       if (prefersReducedMotion()) {
-        gsap.set(cover, { display: "none" });
+        gsap.set([cover, scan], { display: "none" });
+        gsap.set(headline, { autoAlpha: 1, y: 0 });
+        gsap.set(gate, { scaleY: 1, opacity: 1 });
         gsap.set(
           [status, ...redacted.querySelectorAll("span")],
           { clipPath: "none" }
@@ -49,7 +51,12 @@ export function useBootReveal({
       tl.to(cover, { top: "100%", duration: 1.25, ease: "power2.inOut" }, 0);
 
       /* headline rise */
-      tl.from(headline, { autoAlpha: 0, y: 10, duration: 0.6, ease: "power2.out" }, 0.46);
+      tl.fromTo(
+        headline,
+        { autoAlpha: 0, y: 10 },
+        { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" },
+        0.46
+      );
 
       /* status wipe */
       tl.fromTo(
