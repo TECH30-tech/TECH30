@@ -370,6 +370,16 @@ body.modal-open main {
 .t30-transit-form:hover .t30-transit-btn,
 .t30-transit-btn:hover { color: #e9e7e0; }
 .t30-transit-btn > span { position: relative; z-index: 1; }
+.t30-transit-btn:focus-visible,
+.t30-live-login:focus-visible { outline: 2px solid oklch(0.78 0.15 220); outline-offset: 3px; }
+
+.t30-live-login {
+  margin-top: 18px; padding: 6px 8px; background: none; border: none; cursor: none;
+  color: rgba(233,231,224,0.62); font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.t30-live-login:hover { color: #e9e7e0; }
 
 /* ===== PROFILE PAGE ===== */
 .t30-wrap {
@@ -504,9 +514,6 @@ body.modal-open main {
 
   /* Top label: long nowrap string clips off narrow screens — hide */
   .t30-label-top { display: none; }
-
-  /* Watching counter: hides at bottom-right to avoid overlap with bottom label */
-  .t30-watching { display: none; }
 
   /* Nav tab padding: tighter on mobile so TECH30 + first tab are visible */
   .t30-nav-tab { padding: 8px 9px; font-size: 10px; }

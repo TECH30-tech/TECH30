@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { prefersReducedMotion } from "@/app/lib/utils";
+
+const RING_TIME_CONSTANT_SEC = 0.04; // ~95% catch-up in 120ms, ~97.6% in 150ms
+const IDLE_EPSILON_PX = 0.1;
 
 export default function Cursor() {
   const dotRef = useRef<HTMLDivElement>(null);
@@ -11,28 +15,92 @@ export default function Cursor() {
     const ring = ringRef.current;
     if (!dot || !ring) return;
 
-    let mx = window.innerWidth / 2;
-    let my = window.innerHeight / 2;
-    let rx = mx;
-    let ry = my;
-    let rafId: number;
+    const reducedMotion = prefersReducedMotion();
+    let mx = 0;
+    let my = 0;
+    let rx = 0;
+    let ry = 0;
+    let initialized = false;
+    let rafId: number | null = null;
+    let lastTime = 0;
     let expanded = false;
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const loop = (now: number) => {
+      if (document.hidden) {
+        rafId = null;
+        return;
+      }
+
+      const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.05);
+      lastTime = now;
+
+      const factor = 1 - Math.exp(-dt / RING_TIME_CONSTANT_SEC);
+      rx += (mx - rx) * factor;
+      ry += (my - ry) * factor;
+
+      if (
+        Math.abs(mx - rx) < IDLE_EPSILON_PX &&
+        Math.abs(my - ry) < IDLE_EPSILON_PX
+      ) {
+        rx = mx;
+        ry = my;
+        ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+        rafId = null;
+        return;
+      }
+
+      ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+      rafId = requestAnimationFrame(loop);
+    };
+
+    const startLoop = () => {
+      if (rafId !== null || document.hidden || reducedMotion) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    };
 
     const onMove = (e: MouseEvent) => {
       mx = e.clientX;
       my = e.clientY;
-      dot.style.transform = `translate(${mx}px, ${my}px)`;
+      dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+
+      if (!initialized) {
+        initialized = true;
+        rx = mx;
+        ry = my;
+        ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+        dot.style.visibility = "visible";
+        ring.style.visibility = "visible";
+        return;
+      }
+
+      if (reducedMotion) {
+        rx = mx;
+        ry = my;
+        ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+        return;
+      }
+
+      startLoop();
     };
 
-    function loop() {
-      rx += (mx - rx) * 0.12;
-      ry += (my - ry) * 0.12;
-      if (ring) ring.style.transform = `translate(${rx}px, ${ry}px)`;
-      rafId = requestAnimationFrame(loop);
-    }
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (initialized && !reducedMotion && (rx !== mx || ry !== my)) {
+        startLoop();
+      }
+    };
 
     window.addEventListener("mousemove", onMove);
-    rafId = requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const expand = () => {
       ring.style.width = "56px";
@@ -53,28 +121,29 @@ export default function Cursor() {
     const isInteractive = (el: Element | null): boolean =>
       !!el?.closest("a, button, input, #headline");
 
-    const onOver = (e: MouseEvent) => {
+    const onOver = (e: PointerEvent) => {
       if (isInteractive(e.target as Element) && !expanded) {
         expand();
         expanded = true;
       }
     };
 
-    const onOut = (e: MouseEvent) => {
+    const onOut = (e: PointerEvent) => {
       if (expanded && !isInteractive(e.relatedTarget as Element | null)) {
         shrink();
         expanded = false;
       }
     };
 
-    document.addEventListener("mouseover", onOver);
-    document.addEventListener("mouseout", onOut);
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointerout", onOut);
 
     return () => {
       window.removeEventListener("mousemove", onMove);
-      cancelAnimationFrame(rafId);
-      document.removeEventListener("mouseover", onOver);
-      document.removeEventListener("mouseout", onOut);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stopLoop();
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointerout", onOut);
     };
   }, []);
 
@@ -96,6 +165,7 @@ export default function Cursor() {
           opacity: 0.35,
           marginTop: -18,
           marginLeft: -18,
+          visibility: "hidden",
           transition:
             "width 0.22s ease, height 0.22s ease, opacity 0.22s ease, margin 0.22s ease",
         }}
@@ -115,6 +185,7 @@ export default function Cursor() {
           background: "#fff",
           marginTop: -4,
           marginLeft: -4,
+          visibility: "hidden",
         }}
       />
     </>
