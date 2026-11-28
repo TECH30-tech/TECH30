@@ -21,9 +21,17 @@ import { Navbar } from "./components/Navbar";
 
 export default function Home() {
   const router = useRouter();
-  const [statusLine] = useState(() => pickWeighted(STATUS_LINES).text);
-  const [bottomLine] = useState(() => pickWeighted(BOTTOM_LINES).text);
+  const [statusLine, setStatusLine] = useState(STATUS_LINES[0].text);
+  const [bottomLine, setBottomLine] = useState(BOTTOM_LINES[0].text);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  // Random picks run after mount so the server and client first renders match
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setStatusLine(pickWeighted(STATUS_LINES).text);
+    setBottomLine(pickWeighted(BOTTOM_LINES).text);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
