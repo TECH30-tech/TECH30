@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { STATUS_LINES, BOTTOM_LINES } from "../lib/constants";
 import { pickWeighted } from "../lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -18,6 +19,7 @@ import { GateForm } from "./GateForm";
 import { WatchingCounter } from "./WatchingCounter";
 
 export function HomeClient() {
+  const router = useRouter();
   const [statusLine] = useState(() => pickWeighted(STATUS_LINES).text);
   const [bottomLine] = useState(() => pickWeighted(BOTTOM_LINES).text);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -74,6 +76,7 @@ export function HomeClient() {
         <GateForm
           gateRef={gateRef}
           isLoggedIn={isLoggedIn}
+          onTransit={() => router.push("/profile")}
         />
         <WatchingCounter watchCountRef={watchCountRef} />
       </main>
