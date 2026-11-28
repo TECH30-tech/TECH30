@@ -88,6 +88,7 @@ export default function ProfileClient() {
   const [saveError, setSaveError] = useState("");
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasLoadedForm, setHasLoadedForm] = useState(false);
+  const [memberStatus, setMemberStatus] = useState<string>("");
   const scrambledDl = useScramble("Download Credential", dlScramKey, 280);
   const scrambledCopy = useScramble("Copy Handle", copyScramKey, 260);
   const scrambledSigil = useScramble("Customize Sigil", sigilScramKey, 260);
@@ -112,8 +113,10 @@ export default function ProfileClient() {
           role: profile.role || "",
           issued: profile.created_at ? new Date(profile.created_at).getTime() : Date.now(),
           avatarUrl: profile.avatar_url,
+          customSigil: profile.custom_sigil,
         };
         setMember(M);
+        setMemberStatus(profile.status || "");
 
         const idg = genIdentity(M.name || profile.email, M.email);
         const memberId = M.memberId || idg.memberId;
@@ -207,7 +210,7 @@ export default function ProfileClient() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error?.message || "Save failed");
 
-      const p = json?.data?.profile;
+      const p = json?.data;
       if (p) {
         setMember((prev) => ({
           ...prev,
@@ -218,6 +221,7 @@ export default function ProfileClient() {
           avatarUrl: p.avatar_url || prev.avatarUrl,
           customSigil: p.custom_sigil?.length === 25 ? p.custom_sigil : prev.customSigil,
         }));
+        setMemberStatus(p.status || "");
         if (p.membership_id) {
           setIdData((prev) => ({
             ...prev,
@@ -399,7 +403,7 @@ export default function ProfileClient() {
             Keep this credential; it&apos;s how the network will know you first.
           </div>
           <div className="t30-ro-list">
-            <div className="t30-ro-row"><span className="t30-k">Status</span><span className="t30-v">ACTIVE</span></div>
+            <div className="t30-ro-row"><span className="t30-k">Status</span><span className="t30-v">{memberStatus ? memberStatus.toUpperCase() : "—"}</span></div>
             <div className="t30-ro-row"><span className="t30-k">Member ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="90px" h="13px" />}</span></div>
             <div className="t30-ro-row"><span className="t30-k">Handle</span><span className="t30-v t30-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
             <div className="t30-ro-row"><span className="t30-k">Cohort</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
