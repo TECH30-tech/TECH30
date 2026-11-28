@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { MemberStatus, type Profile } from "@prisma/client";
 
-type AdminProfile = Pick<Profile, "id" | "name" | "email" | "memberId" | "status"> & {
+type AdminProfile = Pick<Profile, "id" | "name" | "email" | "memberId" | "status" | "isAdmin" | "isOwner"> & {
   createdAt: string;
 };
 
 interface Props {
   profiles: AdminProfile[];
+  currentUserId: string;
+  isOwner: boolean;
 }
 
 type Tab = MemberStatus;
@@ -34,7 +36,7 @@ const BUTTONS: Record<Tab, { label: string; target: MemberStatus }[]> = {
   ],
 };
 
-export function AdminClient({ profiles }: Props) {
+export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
   const [rows, setRows] = useState<AdminProfile[]>(profiles);
   const [tab, setTab] = useState<Tab>(MemberStatus.pending);
   const [search, setSearch] = useState("");
@@ -97,6 +99,48 @@ export function AdminClient({ profiles }: Props) {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function updateAdmin(id: string, targetAdmin: boolean) {
+    if (!targetAdmin) {
+      const ok = window.confirm("Revoke admin access from this user?");
+      if (!ok) return;
+    }
+
+    const previous = rows.find((r) => r.id === id)?.isAdmin ?? false;
+    setBusyId(id);
+    setFeedback(null);
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, isAdmin: targetAdmin } : r)));
+
+    try {
+      const res = await fetch(`/api/admin/members/${id}/admin`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAdmin: targetAdmin }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error?.message ?? "Update failed");
+      }
+      setFeedback({ type: "ok", text: targetAdmin ? "Admin granted." : "Admin revoked." });
+    } catch (err) {
+      setRows((prev) => prev.map((r) => (r.id === id ? { ...r, isAdmin: previous } : r)));
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Update failed. Please retry.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function canManageAdmin(row: AdminProfile) {
+    return (
+      isOwner &&
+      row.id !== currentUserId &&
+      !row.isOwner &&
+      row.status !== MemberStatus.pending
+    );
   }
 
   return (
@@ -205,8 +249,36 @@ export function AdminClient({ profiles }: Props) {
               }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, letterSpacing: "0.04em", marginBottom: 4 }}>
-                  {r.name || "Unnamed"}
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+                  <span style={{ fontWeight: 700, letterSpacing: "0.04em" }}>
+                    {r.name || "Unnamed"}
+                  </span>
+                  {r.isOwner && (
+                    <span
+                      style={{
+                        fontSize: 8,
+                        letterSpacing: "0.16em",
+                        padding: "2px 6px",
+                        border: "1px solid rgba(233,231,224,0.35)",
+                        color: "rgba(233,231,224,0.7)",
+                      }}
+                    >
+                      OWNER
+                    </span>
+                  )}
+                  {!r.isOwner && r.isAdmin && (
+                    <span
+                      style={{
+                        fontSize: 8,
+                        letterSpacing: "0.16em",
+                        padding: "2px 6px",
+                        border: "1px solid rgba(233,231,224,0.18)",
+                        color: "rgba(233,231,224,0.5)",
+                      }}
+                    >
+                      ADMIN
+                    </span>
+                  )}
                 </div>
                 <div
                   style={{
@@ -243,6 +315,27 @@ export function AdminClient({ profiles }: Props) {
                     {b.label}
                   </button>
                 ))}
+                {canManageAdmin(r) && (
+                  <button
+                    disabled={busyId === r.id}
+                    onClick={() => updateAdmin(r.id, !r.isAdmin)}
+                    style={{
+                      background: "transparent",
+                      color: r.isAdmin ? "oklch(0.70 0.20 32)" : "rgba(233,231,224,0.7)",
+                      border: "1px solid rgba(233,231,224,0.25)",
+                      fontFamily: "var(--font-space-mono), ui-monospace, monospace",
+                      fontSize: 10,
+                      letterSpacing: "0.12em",
+                      textTransform: "uppercase",
+                      padding: "10px 14px",
+                      cursor: "none",
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {r.isAdmin ? "Revoke admin" : "Make admin"}
+                  </button>
+                )}
               </div>
             </div>
           ))}

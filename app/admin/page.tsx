@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getIsAdmin } from "@/lib/guards";
+import { getIsAdmin, getIsOwner } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { MemberStatus } from "@prisma/client";
 import { AdminClient } from "./AdminClient";
@@ -12,12 +12,14 @@ export const metadata = {
   description: "Member approval gate.",
 };
 
-interface AdminProfile {
+export interface AdminProfile {
   id: string;
   name: string | null;
   email: string;
   memberId: string | null;
   status: MemberStatus;
+  isAdmin: boolean;
+  isOwner: boolean;
   createdAt: string;
 }
 
@@ -29,22 +31,27 @@ export default async function AdminPage() {
     notFound();
   }
 
-  const profiles = await prisma.profile.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      memberId: true,
-      status: true,
-      createdAt: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const [profiles, isOwner] = await Promise.all([
+    prisma.profile.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        memberId: true,
+        status: true,
+        isAdmin: true,
+        isOwner: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    getIsOwner(user.id),
+  ]);
 
   const rows: AdminProfile[] = profiles.map((p) => ({
     ...p,
     createdAt: p.createdAt.toISOString(),
   }));
 
-  return <AdminClient profiles={rows} />;
+  return <AdminClient profiles={rows} currentUserId={user.id} isOwner={isOwner} />;
 }
