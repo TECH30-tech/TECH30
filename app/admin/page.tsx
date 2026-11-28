@@ -23,6 +23,15 @@ export interface AdminProfile {
   createdAt: string;
 }
 
+export interface RecentAward {
+  id: string;
+  points: number;
+  reason: string;
+  createdAt: string;
+  targetName: string | null;
+  awardedByName: string | null;
+}
+
 export default async function AdminPage() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -35,7 +44,7 @@ export default async function AdminPage() {
     notFound();
   }
 
-  const [profiles, isOwner] = await Promise.all([
+  const [profiles, isOwner, recentLogs] = await Promise.all([
     prisma.profile.findMany({
       select: {
         id: true,
@@ -50,6 +59,12 @@ export default async function AdminPage() {
       orderBy: { createdAt: "desc" },
     }),
     getIsOwner(user.id),
+    prisma.activityLog.findMany({
+      where: { action: "points_awarded" },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: { user: { select: { name: true } } },
+    }),
   ]);
 
   const rows: AdminProfile[] = profiles.map((p) => ({
@@ -57,5 +72,41 @@ export default async function AdminPage() {
     createdAt: p.createdAt.toISOString(),
   }));
 
-  return <AdminClient profiles={rows} currentUserId={user.id} isOwner={isOwner} />;
+  const awarderIds = recentLogs
+    .map((log) => {
+      const meta = log.metadata as Record<string, unknown> | null;
+      return typeof meta?.awardedBy === "string" ? meta.awardedBy : null;
+    })
+    .filter((id): id is string => Boolean(id));
+
+  const awarders = await prisma.profile.findMany({
+    where: { id: { in: Array.from(new Set(awarderIds)) } },
+    select: { id: true, name: true },
+  });
+
+  const awarderById = new Map(awarders.map((a) => [a.id, a.name]));
+
+  const recentAwards: RecentAward[] = recentLogs.map((log) => {
+    const meta = log.metadata as Record<string, unknown> | null;
+    const awardedById = typeof meta?.awardedBy === "string" ? meta.awardedBy : null;
+    const reason = typeof meta?.reason === "string" ? meta.reason : "";
+
+    return {
+      id: log.id,
+      points: log.points,
+      reason,
+      createdAt: log.createdAt.toISOString(),
+      targetName: log.user?.name ?? null,
+      awardedByName: awardedById ? (awarderById.get(awardedById) ?? null) : null,
+    };
+  });
+
+  return (
+    <AdminClient
+      profiles={rows}
+      currentUserId={user.id}
+      isOwner={isOwner}
+      recentAwards={recentAwards}
+    />
+  );
 }
