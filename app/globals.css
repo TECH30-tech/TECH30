@@ -55,6 +55,13 @@ body {
   100% { transform: translate(1%, -1.5%); }
 }
 
+@keyframes snowFall {
+  0%   { transform: translate3d(0, -10vh, 0); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translate3d(var(--snow-drift, 0), 110vh, 0); opacity: 0; }
+}
+
 @keyframes scanDown {
   0%   { top: 0;    opacity: 0; }
   7%   { opacity: 0.95; }
@@ -104,6 +111,7 @@ body {
   .t30-noising { filter: none !important; }
   .t30-enroll-kicker, .t30-enroll-chips { animation: none; opacity: 1; }
   .t30-enroll-field { animation: none; opacity: 1; }
+  .t30-snow { display: none; }
 }
 
 @keyframes redRipple {
