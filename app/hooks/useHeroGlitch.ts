@@ -4,8 +4,8 @@ import { prefersReducedMotion, randomRange, jitter } from "../lib/utils";
 
 // Sequence times in seconds from mount. useBootReveal has the headline fully visible by about 1.2 s.
 const HOLD_START = 1.2;
-const HOLD = 3.5;
-const BURST_AT = HOLD_START + HOLD;
+const HOLD_SECONDS = 0.5;
+const BURST_AT = HOLD_START + HOLD_SECONDS;
 const MEGA_AT = BURST_AT + 1;
 const MEGA_DURATION = 1.5;
 
