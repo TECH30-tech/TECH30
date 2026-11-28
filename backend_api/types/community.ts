@@ -1,4 +1,4 @@
-export type CommunitySlug = 'kiit-hub' | 'tech-30' | 'socializ-games';
+export type CommunitySlug = 'kiit-hub' | 'tech-30' | 'tech30-games';
 
 export interface Community {
   id: string;

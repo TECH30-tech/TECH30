@@ -16,10 +16,10 @@ const COMMUNITIES = [
     productUrl: 'https://tech30.example.com',
   },
   {
-    name: 'Socializ Games',
-    slug: 'socializ-games',
+    name: 'TECH30 Games',
+    slug: 'tech30-games',
     description: 'Gamified community challenges and leaderboard competitions.',
-    productUrl: 'https://games.socializ.example.com',
+    productUrl: 'https://games.tech30.in',
   },
 ];
 

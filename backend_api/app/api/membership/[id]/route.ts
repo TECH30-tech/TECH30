@@ -4,7 +4,7 @@ import { defineRoute, notFound } from '@/lib/http';
 import type { MembershipCard } from '@/types/membership';
 
 const paramsSchema = z.object({
-  id: z.string().regex(/^SLZ-\d{6}-[A-Z0-9]{5}$/i, 'Invalid membership id'),
+  id: z.string().regex(/^(T30|SLZ)-\d{6}-[A-Z0-9]{5}$/i, 'Invalid membership id'),
 });
 
 export const GET = defineRoute<MembershipCard, z.infer<typeof paramsSchema>>(

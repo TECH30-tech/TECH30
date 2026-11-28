@@ -17,9 +17,9 @@ export const PRODUCTS = [
     url: '#',
   },
   {
-    id: 'socializ-games',
-    name: 'Socializ Games',
-    slug: 'socializ-games',
+    id: 'tech30-games',
+    name: 'TECH30 Games',
+    slug: 'tech30-games',
     description: 'Gamified community challenges and leaderboard competitions.',
     url: '#',
   },
@@ -36,4 +36,4 @@ export const BRANCHES = [
   'Other',
 ] as const;
 
-export const MEMBERSHIP_ID_PREFIX = 'SLZ';
+export const MEMBERSHIP_ID_PREFIX = 'T30';

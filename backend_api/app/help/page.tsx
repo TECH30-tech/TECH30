@@ -113,7 +113,7 @@ const GROUPS: Group[] = [
         rateLimit: '5 rpm / IP',
         response: `{
   "data": {
-    "membership_id": "SLZ-202605-A3F9K",
+    "membership_id": "T30-202605-A3F9K",
     "name": "Ada Lovelace",
     "branch": "Computer Science",
     "year": 2,
@@ -126,7 +126,7 @@ const GROUPS: Group[] = [
   "requestId": "..."
 }`,
         notes: [
-          'Membership ID format: `SLZ-YYYYMM-XXXXX` (5-char nanoid from a 32-symbol alphabet).',
+          'Membership ID format: `T30-YYYYMM-XXXXX` (5-char nanoid from a 32-symbol alphabet). Legacy `SLZ-` IDs issued earlier remain valid.',
           'Re-calling after a card exists is a no-op that returns the existing card.',
         ],
       },
@@ -137,7 +137,7 @@ const GROUPS: Group[] = [
         auth: 'public',
         rateLimit: '120 rpm / IP',
         request: {
-          params: '`id` must match `/^SLZ-\\d{6}-[A-Z0-9]{5}$/i`.',
+          params: '`id` must match `/^(T30|SLZ)-\\d{6}-[A-Z0-9]{5}$/i` (`SLZ-` IDs issued earlier remain valid).',
         },
         response: `{ "data": MembershipCard, "error": null, "requestId": "..." }`,
         notes: ['Invalid id format → 400 `bad_request`. Unknown id → 404 `not_found`.'],
