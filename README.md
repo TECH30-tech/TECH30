@@ -1,35 +1,36 @@
 # TECH30
 
-Monorepo containing the TECH30 teaser site and its backend API.
+Member portal for the KIIT tech society.
 
-## Layout
+One Next.js app on one port:
 
-- `tech30-teaser/`: Next.js frontend (port 3000)
-- `backend_api/`: Next.js API with Prisma and Supabase (port 4000)
+```bash
+npm install
+npm run dev
+```
 
-## Prerequisites
+Open [http://localhost:3000](http://localhost:3000).
 
-- Node.js 20 or newer
-- A Supabase project and a Postgres database (for the backend)
+## Commands
 
-## Setup
+- `npm run dev` – start the dev server (port 3000)
+- `npm run build` – production build
+- `npm run start` – production server
+- `npm run typecheck` – TypeScript check
+- `npm run lint` – ESLint
+- `npm run db:migrate -- --name <name>` – create a Prisma migration
+- `npm run db:migrate:deploy` – deploy migrations
+- `npm run db:seed` – seed the database
+- `npm run db:studio` – open Prisma Studio
 
-    npm run install:all
-    cp backend_api/.env.local.example backend_api/.env.local
+## Auth setup
 
-Fill in `backend_api/.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `DIRECT_URL`. Never commit this file.
+- Supabase project with Google OAuth provider enabled.
+- Site URL / redirect: `http://localhost:3000/api/auth/callback`.
+- Email provider disabled in Supabase.
+- Run `supabase/make_admin.sql` by hand to promote the first admin.
 
-For a new database, run once:
+## Notes
 
-    npm --prefix backend_api run db:migrate
-
-## Run both apps
-
-    npm run dev
-
-Frontend: http://localhost:3000  Backend: http://localhost:4000
-
-## Run one app
-
-    npm --prefix tech30-teaser run dev -- -p 3000
-    npm --prefix backend_api run dev -- -p 4000
+- The membership card (`app/profile/ProfileClient.tsx`, `app/lib/canvas.ts`, `app/lib/sigils.ts`, `SigilEditor`) is intentionally unchanged.
+- Archived the old backend UI in `_archive/`; delete that folder when you are sure you no longer need it.
