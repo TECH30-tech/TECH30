@@ -1,0 +1,80 @@
+import { prisma } from '@/lib/prisma';
+import { defineRoute, notFound, validate } from '@/lib/http';
+import { profileSchema } from '@/lib/validations/profile';
+import type { MembershipCard } from '@/types/membership';
+
+export const GET = defineRoute(
+  async ({ user }) => {
+    const profile = await prisma.profile.findUnique({
+      where: { id: user!.id },
+      include: {
+        memberships: { include: { community: true } },
+      },
+    });
+    if (!profile) notFound('Profile not found');
+
+    const communities = profile.memberships.map((m) => m.community);
+
+    const membership: MembershipCard | null = profile.membershipId
+      ? {
+          membership_id: profile.membershipId,
+          name: profile.name ?? user!.email ?? 'Member',
+          branch: profile.branch,
+          year: profile.year,
+          communities: communities.map((c) => c.name),
+          interests: profile.interests,
+          avatar_url: profile.avatarUrl,
+          issued_at: profile.createdAt.toISOString(),
+        }
+      : null;
+
+    return {
+      profile: {
+        id: profile.id,
+        name: profile.name,
+        email: profile.email,
+        branch: profile.branch,
+        year: profile.year,
+        interests: profile.interests,
+        avatar_url: profile.avatarUrl,
+        membership_id: profile.membershipId,
+        created_at: profile.createdAt.toISOString(),
+        updated_at: profile.updatedAt.toISOString(),
+      },
+      communities,
+      membership,
+    };
+  },
+  { auth: true }
+);
+
+export const PATCH = defineRoute(
+  async ({ user, request }) => {
+    const body = await request.json().catch(() => null);
+    const input = validate(profileSchema, body);
+
+    const updated = await prisma.profile.update({
+      where: { id: user!.id },
+      data: {
+        name: input.name,
+        branch: input.branch ?? null,
+        year: input.year ?? null,
+        interests: input.interests ?? [],
+      },
+    });
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      branch: updated.branch,
+      year: updated.year,
+      interests: updated.interests,
+      avatar_url: updated.avatarUrl,
+      membership_id: updated.membershipId,
+      created_at: updated.createdAt.toISOString(),
+      updated_at: updated.updatedAt.toISOString(),
+    };
+  },
+  { auth: true, rateLimit: { rpm: 20 } }
+);
