@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "install:all": "npm --prefix backend_api install && npm --prefix socializ-teaser install",
-    "dev": "concurrently -n api,web -c blue,green \"npm --prefix backend_api run dev -- -p 4000\" \"npm --prefix socializ-teaser run dev -- -p 3000\""
+    "install:all": "npm --prefix backend_api install && npm --prefix tech30-teaser install",
+    "dev": "concurrently -n api,web -c blue,green \"npm --prefix backend_api run dev -- -p 4000\" \"npm --prefix tech30-teaser run dev -- -p 3000\""
   },
   "repository": {
     "type": "git",

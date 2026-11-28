@@ -1,10 +1,10 @@
 # TECH30
 
-Monorepo containing the Socializ teaser site and its backend API.
+Monorepo containing the TECH30 teaser site and its backend API.
 
 ## Layout
 
-- `socializ-teaser/`: Next.js frontend (port 3000)
+- `tech30-teaser/`: Next.js frontend (port 3000)
 - `backend_api/`: Next.js API with Prisma and Supabase (port 4000)
 
 ## Prerequisites
@@ -31,5 +31,5 @@ Frontend: http://localhost:3000  Backend: http://localhost:4000
 
 ## Run one app
 
-    npm --prefix socializ-teaser run dev -- -p 3000
+    npm --prefix tech30-teaser run dev -- -p 3000
     npm --prefix backend_api run dev -- -p 4000

@@ -1,4 +1,4 @@
-// Socializ Prisma schema.
+// TECH30 Prisma schema.
 //
 // Auth.users is owned by Supabase and is NOT modeled here.
 // Profile.id is a UUID that matches auth.users.id by convention;

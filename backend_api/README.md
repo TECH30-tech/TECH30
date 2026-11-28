@@ -1,6 +1,6 @@
-# Socializ
+# TECH30 API
 
-Centralized landing platform connecting multiple community products (KIIT Hub, TECH 30, Socializ Games).
+Centralized landing platform connecting multiple community products (KIIT Hub, TECH30 Games).
 
 ## Stack
 
@@ -36,7 +36,7 @@ Browser ──► Next.js (App Router)
 - **Rate limiting**: in-memory token bucket per `(method, path, IP)`. Default 60 rpm; route handlers can override. Single-instance only; move to Redis/Upstash before horizontal scaling.
 - **Structured logging** (`lib/logger.ts`): single-line JSON, levels, request IDs propagated through `defineRoute`.
 - **API contract**: every route returns `{ data, error, requestId }`. `defineRoute` wraps handlers and translates `HttpError`, Prisma known errors, and Zod errors into typed responses.
-- **Param validation**: `/api/membership/[id]` validates the `SLZ-…` format before any DB call. Add `paramsSchema` for new `[id]` routes.
+- **Param validation**: `/api/membership/[id]` validates the `T30-…` (and legacy `SLZ-…`) format before any DB call. Add `paramsSchema` for new `[id]` routes.
 - **Auth-protected middleware** at the edge (`middleware.ts`) plus per-route auth in `defineRoute`.
 - **Health endpoint** at `/api/health` that pings Postgres via Prisma.
 
@@ -105,7 +105,7 @@ Browser ──► Next.js (App Router)
 
 - Route handlers use `defineRoute(handler, { auth, rateLimit, paramsSchema })`. Throw `HttpError` / `notFound()` / `badRequest()` / `validate()` from `@/lib/http` to short-circuit.
 - Server Components by default. `"use client"` only at the boundary that needs it.
-- Membership IDs: `SLZ-YYYYMM-XXXXX` (5-char nanoid from a 32-symbol alphabet).
+- Membership IDs: `T30-YYYYMM-XXXXX` (5-char nanoid from a 32-symbol alphabet; legacy `SLZ-` IDs remain valid).
 - Domain types in `types/` are the API contract; Prisma types stay server-side and are mapped at the route boundary.
 
 ## Known limitations

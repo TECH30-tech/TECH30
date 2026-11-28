@@ -1,4 +1,4 @@
-# Socializ — Engineering & Security Audit
+# TECH30 — Engineering & Security Audit
 
 **Date:** 2026-05-31
 **Scope:** Full codebase review (architecture, correctness, security, operational readiness).

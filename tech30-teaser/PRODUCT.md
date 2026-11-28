@@ -6,11 +6,11 @@ brand
 
 ## Users
 
-Tech-savvy builders, students, and early adopters discovering Socializ before it opens. They're community-oriented, plugged into the emerging tools ecosystem, and respond to craft and atmosphere over generic marketing. They arrive via the teaser wanting to feel like insiders, not prospects.
+Tech-savvy builders, students, and early adopters discovering TECH30 before it opens. They're community-oriented, plugged into the emerging tools ecosystem, and respond to craft and atmosphere over generic marketing. They arrive via the teaser wanting to feel like insiders, not prospects.
 
 ## Product Purpose
 
-Socializ is a parent company and tech community behind multiple tools. This landing is the front face: a deliberately cryptic teaser that captures early-access signups before the full platform launches. Success is measured by anticipation built and waitlist conversions — not explanation. The mystery is the message.
+TECH30 is a parent company and tech community behind multiple tools. This landing is the front face: a deliberately cryptic teaser that captures early-access signups before the full platform launches. Success is measured by anticipation built and waitlist conversions — not explanation. The mystery is the message.
 
 ## Brand Personality
 
