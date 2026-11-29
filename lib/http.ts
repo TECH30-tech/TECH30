@@ -91,6 +91,10 @@ export function badRequest(message: string, details?: unknown): never {
   throw new HttpError('bad_request', message, 400, details);
 }
 
+export function serverError(message: string, details?: unknown): never {
+  throw new HttpError('server_error', message, 500, details);
+}
+
 export function validate<T>(schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value);
   if (!parsed.success) {

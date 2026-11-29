@@ -1,4 +1,4 @@
-import { defineRoute, validate, badRequest, forbidden } from '@/lib/http';
+import { defineRoute, validate, badRequest, forbidden, serverError } from '@/lib/http';
 import { requireAdmin, canChangeStatus } from '@/lib/guards';
 import { statusChangeSchema } from '@/lib/validations/admin';
 import { prisma } from '@/lib/prisma';
@@ -76,15 +76,19 @@ export const DELETE = defineRoute<unknown, AdminMemberParams>(
       badRequest('Only pending users can be deleted');
     }
 
-    await prisma.profile.delete({ where: { id: params.id } });
-
     const adminClient = createAdminSupabaseClient();
-    if (adminClient) {
-      const { error } = await adminClient.auth.admin.deleteUser(params.id);
-      if (error) {
-        logger.warn('auth_user_delete_failed', { requestId, userId: params.id, message: error.message });
-      }
+    if (!adminClient) {
+      logger.error('admin_client_missing', { requestId, userId: params.id });
+      serverError('Auth admin client is not configured. The user can still sign in.');
     }
+
+    const { error } = await adminClient.auth.admin.deleteUser(params.id);
+    if (error) {
+      logger.error('auth_user_delete_failed', { requestId, userId: params.id, message: error.message });
+      serverError(`Auth delete failed: ${error.message}. Profile was not removed.`);
+    }
+
+    await prisma.profile.delete({ where: { id: params.id } });
 
     return { deleted: true };
   },
