@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { defineRoute, notFound, validate } from '@/lib/http';
+import { defineRoute, notFound, readJson, validate } from '@/lib/http';
 import { profileSchema } from '@/lib/validations/profile';
 import { revalidateTag } from 'next/cache';
 import type { MembershipCard } from '@/types/membership';
@@ -15,7 +15,15 @@ export const GET = defineRoute(
     });
     if (!profile) notFound('Profile not found');
 
-    const communities = profile.memberships.map((m) => m.community);
+    const communities = profile.memberships.map(({ community: c }) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description,
+      icon_url: c.iconUrl,
+      product_url: c.productUrl,
+      is_active: c.isActive,
+    }));
 
     const membership: MembershipCard | null = profile.memberId
       ? {
@@ -60,7 +68,7 @@ export const GET = defineRoute(
 
 export const PATCH = defineRoute(
   async ({ user, request }) => {
-    const body = await request.json().catch(() => null);
+    const body = await readJson(request);
     const input = validate(profileSchema, body);
 
     // Only update the fields that were actually sent. This keeps autosave

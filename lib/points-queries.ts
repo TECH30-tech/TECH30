@@ -5,11 +5,6 @@ import { unstable_cache } from 'next/cache';
 
 export type LeaderboardPeriod = 'all' | 'month';
 
-export interface LeaderboardPointsRow {
-  userId: string;
-  points: number;
-}
-
 export interface LeaderboardEntry {
   userId: string;
   memberId: string | null;
@@ -71,6 +66,7 @@ function activityLogWhere(
 ): Prisma.ActivityLogWhereInput {
   const base: Prisma.ActivityLogWhereInput = {
     action: 'points_awarded',
+    user: { status: { in: APPROVED_STATUSES } },
     ...extra,
   };
 
@@ -79,30 +75,6 @@ function activityLogWhere(
   }
 
   return base;
-}
-
-/**
- * Return the top N users by summed points for the given period.
- * Only approved users (member / probationary) are considered.
- */
-export async function getLeaderboardRows(
-  period: LeaderboardPeriod,
-  take: number
-): Promise<LeaderboardPointsRow[]> {
-  const ids = await approvedUserIdsCached();
-  if (ids.length === 0) return [];
-
-  const aggregated = await prisma.activityLog.groupBy({
-    by: ['userId'],
-    where: activityLogWhere(period, { userId: { in: ids } }),
-    _sum: { points: true },
-    orderBy: { _sum: { points: 'desc' } },
-    take,
-  });
-
-  return aggregated
-    .filter((a) => (a._sum.points ?? 0) !== 0)
-    .map((a) => ({ userId: a.userId, points: a._sum.points ?? 0 }));
 }
 
 async function getLeaderboardEntriesRaw(

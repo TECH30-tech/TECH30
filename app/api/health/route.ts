@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const GET = defineRoute(
   async () => {
     await prisma.$queryRaw`SELECT 1`;
-    return { status: 'ok', timestamp: new Date().toISOString() };
+    return { status: 'ok' };
   },
-  { rateLimit: { rpm: 600 } }
+  { rateLimit: { rpm: 60, burst: 20 } }
 );

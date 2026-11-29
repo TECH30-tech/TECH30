@@ -1,4 +1,4 @@
-import { defineRoute, validate, badRequest, forbidden } from '@/lib/http';
+import { defineRoute, validate, readJson, badRequest, forbidden, notFound } from '@/lib/http';
 import { requireAdmin } from '@/lib/guards';
 import { pointsAwardSchema } from '@/lib/validations/points';
 import { prisma } from '@/lib/prisma';
@@ -23,7 +23,7 @@ export const POST = defineRoute<unknown, PointsParams>(
     });
 
     if (!target) {
-      badRequest('Target user not found');
+      notFound('Target user not found');
     }
 
     if (target.status === 'pending') {
@@ -34,7 +34,7 @@ export const POST = defineRoute<unknown, PointsParams>(
       forbidden('You cannot award points to yourself');
     }
 
-    const body = await request.json();
+    const body = await readJson(request, 2048);
     const { points, reason } = validate(pointsAwardSchema, body);
 
     await prisma.activityLog.create({
@@ -57,6 +57,7 @@ export const POST = defineRoute<unknown, PointsParams>(
   {
     auth: true,
     paramsSchema,
+    rateLimitKey: '/api/admin/members/:id/points',
     rateLimit: { rpm: 30, burst: 10 },
   }
 );

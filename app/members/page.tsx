@@ -45,12 +45,14 @@ interface Props {
 
 export default async function MembersPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
+  const scalar = (value: unknown, maxLength: number) =>
+    typeof value === "string" ? value.slice(0, maxLength) : undefined;
   const filters: MemberFilters = {
-    q: params.q,
-    branch: params.branch,
-    year: params.year,
+    q: scalar(params.q, 100),
+    branch: scalar(params.branch, 50),
+    year: scalar(params.year, 8),
   };
-  const rawPage = params.page;
+  const rawPage = scalar(params.page, 16);
 
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();

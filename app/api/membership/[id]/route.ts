@@ -31,5 +31,5 @@ export const GET = defineRoute<MembershipCard, z.infer<typeof paramsSchema>>(
       issued_at: profile.createdAt.toISOString(),
     };
   },
-  { paramsSchema, rateLimit: { rpm: 120, key: 'membership-card' } }
+  { paramsSchema, rateLimitKey: '/api/membership/:id', rateLimit: { rpm: 120 } }
 );

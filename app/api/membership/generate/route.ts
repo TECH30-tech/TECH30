@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { allocateMemberId } from '@/lib/member-id';
-import { defineRoute, HttpError } from '@/lib/http';
+import { defineRoute, HttpError, forbidden } from '@/lib/http';
 import type { MembershipCard } from '@/types/membership';
 
 export const POST = defineRoute(
@@ -12,6 +12,7 @@ export const POST = defineRoute(
     if (!existing) {
       throw new HttpError('not_found', 'Profile not found', 404);
     }
+    if (existing.status === 'pending') forbidden('Membership access is required');
 
     const membershipId = await allocateMemberId(user!.id);
 

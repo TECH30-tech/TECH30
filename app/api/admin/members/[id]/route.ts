@@ -1,4 +1,4 @@
-import { defineRoute, validate, badRequest, forbidden, serverError } from '@/lib/http';
+import { defineRoute, validate, readJson, badRequest, forbidden, notFound, HttpError } from '@/lib/http';
 import { requireAdmin, canChangeStatus } from '@/lib/guards';
 import { statusChangeSchema } from '@/lib/validations/admin';
 import { prisma } from '@/lib/prisma';
@@ -28,7 +28,7 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
       badRequest('This status cannot be changed');
     }
 
-    const body = await request.json();
+    const body = await readJson(request, 1024);
     const { status } = validate(statusChangeSchema, body);
 
     const updated = await prisma.profile.update({
@@ -50,11 +50,18 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
     revalidateTag('members', { expire: 0 });
     revalidateTag('leaderboard', { expire: 0 });
 
-    return updated;
+    return {
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      member_id: updated.memberId,
+      status: updated.status,
+    };
   },
   {
     auth: true,
     paramsSchema,
+    rateLimitKey: '/api/admin/members/:id',
     rateLimit: { rpm: 30, burst: 10 },
   }
 );
@@ -69,7 +76,7 @@ export const DELETE = defineRoute<unknown, AdminMemberParams>(
     });
 
     if (!target) {
-      badRequest('User not found');
+      notFound('User not found');
     }
 
     if (target.isOwner || target.id === user!.id) {
@@ -82,16 +89,14 @@ export const DELETE = defineRoute<unknown, AdminMemberParams>(
 
     const adminClient = createAdminSupabaseClient();
     if (!adminClient) {
-      logger.error('admin_client_missing', { requestId, userId: params.id });
-      serverError('Auth admin client is not configured. The user can still sign in.');
+      logger.error('admin_client_missing', { requestId });
+      throw new HttpError('service_unavailable', 'Account removal is not configured', 503);
     }
-
     const { error } = await adminClient.auth.admin.deleteUser(params.id);
     if (error) {
-      logger.error('auth_user_delete_failed', { requestId, userId: params.id, message: error.message });
-      serverError(`Auth delete failed: ${error.message}. Profile was not removed.`);
+      logger.error('auth_user_delete_failed', { requestId });
+      throw new HttpError('service_unavailable', 'Account removal failed', 502);
     }
-
     await prisma.profile.delete({ where: { id: params.id } });
 
     return { deleted: true };
@@ -99,6 +104,7 @@ export const DELETE = defineRoute<unknown, AdminMemberParams>(
   {
     auth: true,
     paramsSchema,
+    rateLimitKey: '/api/admin/members/:id',
     rateLimit: { rpm: 30, burst: 10 },
   }
 );

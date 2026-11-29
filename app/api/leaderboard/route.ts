@@ -1,12 +1,11 @@
 import { MemberStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { defineRoute, validate } from '@/lib/http';
+import { defineRoute, validate, badRequest } from '@/lib/http';
 import { rankWithTies } from '@/lib/points';
 import { getLeaderboardEntries, type LeaderboardPeriod } from '@/lib/points-queries';
 import { z } from 'zod';
 
 interface LeaderboardRow {
-  user_id: string;
   member_id: string | null;
   name: string | null;
   avatar_url: string | null;
@@ -18,9 +17,9 @@ interface LeaderboardRow {
 }
 
 const querySchema = z.object({
-  community: z.string().optional(),
+  community: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/i).optional(),
   period: z.enum(['all', 'month']).default('all'),
-});
+}).strict();
 
 const profileSelect = {
   id: true,
@@ -36,6 +35,9 @@ type ProfileSelect = Prisma.ProfileGetPayload<{ select: typeof profileSelect }>;
 
 export const GET = defineRoute(async ({ request }) => {
   const { searchParams } = new URL(request.url);
+  if ([...searchParams.keys()].some((key) => searchParams.getAll(key).length > 1)) {
+    badRequest('Query parameters must not be repeated');
+  }
   const { community: communitySlug, period } = validate(
     querySchema,
     Object.fromEntries(searchParams)
@@ -75,7 +77,6 @@ export const GET = defineRoute(async ({ request }) => {
 function rowFromProfile(profile: ProfileSelect | undefined, points: number): LeaderboardRow | null {
   if (!profile) return null;
   return {
-    user_id: profile.id,
     member_id: profile.memberId ?? null,
     name: profile.name ?? null,
     avatar_url: profile.avatarUrl ?? null,
@@ -98,7 +99,6 @@ function rowFromEntry(entry: {
   points: number;
 }): LeaderboardRow | null {
   return {
-    user_id: entry.userId,
     member_id: entry.memberId,
     name: entry.name,
     avatar_url: entry.avatarUrl,
