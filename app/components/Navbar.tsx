@@ -178,30 +178,6 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
 
   return (
     <>
-      {/* SVG filter defs for noise burst on locked tabs */}
-      <svg width="0" height="0" aria-hidden style={{ position: "absolute", overflow: "hidden" }}>
-        <defs>
-          <filter id="t30-static" x="-15%" y="-15%" width="130%" height="130%">
-            <feTurbulence
-              ref={turbRef}
-              type="turbulence"
-              baseFrequency="0.55 0.47"
-              numOctaves="3"
-              seed="7"
-              result="turbulence"
-            />
-            <feDisplacementMap
-              ref={dispRef}
-              in="SourceGraphic"
-              in2="turbulence"
-              scale="0"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-
       {minimal ? (
         <nav className="t30-minnav">
           <Link className="t30-minnav-brand" href="/">
@@ -213,46 +189,72 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
           )}
         </nav>
       ) : (
-        <nav
-          className="t30-nav"
-          onMouseMove={onMouseMove}
-          onMouseLeave={onMouseLeave}
-        >
-          {/* WebGL electromagnetic field — cursor-reactive amber glow */}
-          <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
+        <>
+          {/* SVG filter defs for noise burst on locked tabs */}
+          <svg width="0" height="0" aria-hidden style={{ position: "absolute", overflow: "hidden" }}>
+            <defs>
+              <filter id="t30-static" x="-15%" y="-15%" width="130%" height="130%">
+                <feTurbulence
+                  ref={turbRef}
+                  type="turbulence"
+                  baseFrequency="0.55 0.47"
+                  numOctaves="3"
+                  seed="7"
+                  result="turbulence"
+                />
+                <feDisplacementMap
+                  ref={dispRef}
+                  in="SourceGraphic"
+                  in2="turbulence"
+                  scale="0"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </defs>
+          </svg>
 
-          <div className="t30-nav-tabs">
-            <Link className="t30-nav-tab t30-brand t30-active" href="/">
-              <span className="t30-nav-brandsig" />
-              TECH30
-            </Link>
-            {NAV_ITEMS.map(({ label, href }) =>
-              href ? (
-                <Link
-                  key={label}
-                  className={`t30-nav-tab${pathname === href ? " t30-active" : ""}`}
-                  href={href}
-                >
-                  {label}
-                </Link>
-              ) : (
-                <button
-                  key={label}
-                  className="t30-nav-tab t30-locked"
-                  onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-                  onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
-                >
-                  {label}<span className="t30-lock" />
-                  <span className="t30-tip">ACCESS LOCKED</span>
-                </button>
-              )
-            )}
-          </div>
+          <nav
+            className="t30-nav"
+            onMouseMove={onMouseMove}
+            onMouseLeave={onMouseLeave}
+          >
+            {/* WebGL electromagnetic field — cursor-reactive amber glow */}
+            <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
 
-          <div className="t30-nav-right">
-            {profileControl}
-          </div>
-        </nav>
+            <div className="t30-nav-tabs">
+              <Link className="t30-nav-tab t30-brand t30-active" href="/">
+                <span className="t30-nav-brandsig" />
+                TECH30
+              </Link>
+              {NAV_ITEMS.map(({ label, href }) =>
+                href ? (
+                  <Link
+                    key={label}
+                    className={`t30-nav-tab${pathname === href ? " t30-active" : ""}`}
+                    href={href}
+                  >
+                    {label}
+                  </Link>
+                ) : (
+                  <button
+                    key={label}
+                    className="t30-nav-tab t30-locked"
+                    onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+                    onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+                  >
+                    {label}<span className="t30-lock" />
+                    <span className="t30-tip">ACCESS LOCKED</span>
+                  </button>
+                )
+              )}
+            </div>
+
+            <div className="t30-nav-right">
+              {profileControl}
+            </div>
+          </nav>
+        </>
       )}
 
       {mounted && createPortal(

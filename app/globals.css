@@ -434,28 +434,32 @@ body.modal-open main {
   .t30-rail-head, .t30-rail-domain { letter-spacing: 0.14em; }
 }
 
-/* home nav */
+/* home nav: absolute so it scrolls away, because content would show through a transparent fixed bar */
 .t30-minnav {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 55; min-height: 58px;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-  padding: 0 40px; border-bottom: 1px solid rgba(255,255,255,0.09); background: #1b2332;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 55; min-height: 58px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 40px; border-bottom: 1px solid rgba(255,255,255,0.09);
 }
 .t30-minnav-brand, .t30-minnav-signin, .t30-minnav .t30-nav-prof {
   color: #ece8df; font-family: var(--font-mono); font-weight: 700; font-size: 15px;
   text-transform: uppercase; text-decoration: none; cursor: none;
 }
-.t30-minnav-brand { display: flex; align-items: center; gap: 10px; letter-spacing: 0.16em; }
+.t30-minnav-brand { display: flex; align-items: center; gap: 8px; letter-spacing: 0.16em; color: #f4f1ea; }
 .t30-minnav-dot {
   width: 7px; height: 7px; flex: none; border-radius: 50%;
   background: #e5594f; animation: pulse 1.8s ease-in-out infinite;
 }
-.t30-minnav-signin { padding: 9px 16px; border: 1px solid #c3cad6; letter-spacing: 0.14em; }
-.t30-minnav .t30-nav-prof { width: 36px; height: 36px; border-color: #c3cad6; }
+.t30-minnav-signin { padding: 11px 18px; border: 1px solid #c3cad6; letter-spacing: 0.14em; }
+.t30-minnav .t30-nav-prof { width: 40px; height: 40px; border-color: #c3cad6; }
+.t30-minnav .t30-nav-prof:hover, .t30-minnav-signin:hover { color: #f4f1ea; border-color: #f4f1ea; }
 .t30-minnav-brand:focus-visible, .t30-minnav-signin:focus-visible, .t30-minnav .t30-nav-prof:focus-visible {
   outline: 2px solid #ece8df; outline-offset: 4px;
 }
+@media (max-width: 600px) {
+  .t30-minnav { padding: 0 20px; }
+}
 /* its menu follows the 14px floor and 4.5:1 contrast */
-.t30-nav-drop.t30-nav-drop-min { width: 280px; top: 64px; }
+.t30-nav-drop.t30-nav-drop-min { position: absolute; width: 280px; top: 64px; }
 .t30-nav-drop-min .t30-dd-head, .t30-nav-drop.t30-nav-drop-min a,
 .t30-nav-drop.t30-nav-drop-min button, .t30-nav-drop.t30-nav-drop-min span { font-size: 14px; }
 .t30-nav-drop.t30-nav-drop-min a, .t30-nav-drop.t30-nav-drop-min button { color: #ece8df; }
