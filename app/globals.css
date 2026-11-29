@@ -369,7 +369,7 @@ body.modal-open main {
 .t30-home,
 .t30-minnav,
 .t30-nav-drop-min {
-  --home-scale: 0.81;
+  --home-scale: 0.86;
 }
 .t30-home {
   position: relative; z-index: 10; min-height: 100vh; padding-top: calc(58px * var(--home-scale));
