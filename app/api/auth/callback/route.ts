@@ -7,19 +7,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/http';
 import { getEnv } from '@/lib/env';
 
-// Only allow same-origin relative redirects. Reject absolute URLs and
-// protocol-relative / backslash forms that could change the host.
-function safeNext(value: string | null): string {
-  if (
-    value &&
-    value.startsWith('/') &&
-    !value.startsWith('//') &&
-    !value.startsWith('/\\')
-  ) {
-    return value;
-  }
-  return '/profile';
-}
+import { safeNext } from '@/lib/safe-next';
 
 function oauthErrorCode(error: { message: string }): string {
   const m = error.message.toLowerCase();
@@ -61,7 +49,7 @@ export async function GET(request: NextRequest) {
     );
   }
   const code = searchParams.get('code');
-  const next = safeNext(searchParams.get('next'));
+  const next = safeNext(searchParams.get('next'), origin);
 
   if (!code) {
     return redirectTo(origin, '/login?error=missing_code');
