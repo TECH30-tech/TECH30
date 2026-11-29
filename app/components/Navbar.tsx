@@ -10,7 +10,8 @@ import { useNavGlField } from "../hooks/useNavGlField";
 import { GoogleSignIn } from "./GoogleSignIn";
 import { NAV_ITEMS } from "../lib/navItems";
 
-export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
+// `minimal` is the home variant: brand and account control only (the channels rail holds the links).
+export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [initials, setInitials] = useState("··");
@@ -163,6 +164,18 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
 
   const isProfile = pathname === "/profile";
 
+  const profileControl = (
+    <div className="t30-nav-prof-wrap" ref={wrapRef}>
+      <button
+        className="t30-nav-prof"
+        aria-label="profile"
+        onClick={() => setDropOpen((v) => !v)}
+      >
+        <span>{initials}</span>
+      </button>
+    </div>
+  );
+
   return (
     <>
       {/* SVG filter defs for noise burst on locked tabs */}
@@ -189,57 +202,61 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
         </defs>
       </svg>
 
-      <nav
-        className="t30-nav"
-        onMouseMove={onMouseMove}
-        onMouseLeave={onMouseLeave}
-      >
-        {/* WebGL electromagnetic field — cursor-reactive amber glow */}
-        <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
-
-        <div className="t30-nav-tabs">
-          <Link className="t30-nav-tab t30-brand t30-active" href="/">
-            <span className="t30-nav-brandsig" />
+      {minimal ? (
+        <nav className="t30-minnav">
+          <Link className="t30-minnav-brand" href="/">
+            <span className="t30-minnav-dot" aria-hidden="true" />
             TECH30
           </Link>
-          {NAV_ITEMS.map(({ label, href }) =>
-            href ? (
-              <Link
-                key={label}
-                className={`t30-nav-tab${pathname === href ? " t30-active" : ""}`}
-                href={href}
-              >
-                {label}
-              </Link>
-            ) : (
-              <button
-                key={label}
-                className="t30-nav-tab t30-locked"
-                onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-                onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
-              >
-                {label}<span className="t30-lock" />
-                <span className="t30-tip">ACCESS LOCKED</span>
-              </button>
-            )
+          {isLoggedIn ? profileControl : (
+            <Link className="t30-minnav-signin" href="/login">SIGN IN</Link>
           )}
-        </div>
+        </nav>
+      ) : (
+        <nav
+          className="t30-nav"
+          onMouseMove={onMouseMove}
+          onMouseLeave={onMouseLeave}
+        >
+          {/* WebGL electromagnetic field — cursor-reactive amber glow */}
+          <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
 
-        <div className="t30-nav-right">
-          <div className="t30-nav-prof-wrap" ref={wrapRef}>
-            <button
-              className="t30-nav-prof"
-              aria-label="profile"
-              onClick={() => setDropOpen((v) => !v)}
-            >
-              <span>{initials}</span>
-            </button>
+          <div className="t30-nav-tabs">
+            <Link className="t30-nav-tab t30-brand t30-active" href="/">
+              <span className="t30-nav-brandsig" />
+              TECH30
+            </Link>
+            {NAV_ITEMS.map(({ label, href }) =>
+              href ? (
+                <Link
+                  key={label}
+                  className={`t30-nav-tab${pathname === href ? " t30-active" : ""}`}
+                  href={href}
+                >
+                  {label}
+                </Link>
+              ) : (
+                <button
+                  key={label}
+                  className="t30-nav-tab t30-locked"
+                  onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+                  onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+                >
+                  {label}<span className="t30-lock" />
+                  <span className="t30-tip">ACCESS LOCKED</span>
+                </button>
+              )
+            )}
           </div>
-        </div>
-      </nav>
+
+          <div className="t30-nav-right">
+            {profileControl}
+          </div>
+        </nav>
+      )}
 
       {mounted && createPortal(
-        <div ref={dropRef} className="t30-nav-drop" style={{ display: "none" }}>
+        <div ref={dropRef} className={`t30-nav-drop${minimal ? " t30-nav-drop-min" : ""}`} style={{ display: "none" }}>
           <div className="t30-dd-head">NODE STATUS</div>
           {isLoggedIn ? (
             <>

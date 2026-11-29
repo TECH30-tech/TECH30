@@ -22,7 +22,7 @@ export function ChannelsRail() {
               {href ? (
                 <Link href={href} className="t30-rail-row t30-rail-open">{row}</Link>
               ) : (
-                <div className="t30-rail-row">{row}</div>
+                <div className="t30-rail-row" aria-disabled="true">{row}</div>
               )}
             </li>
           );

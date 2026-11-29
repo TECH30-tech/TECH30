@@ -12,7 +12,7 @@ export default async function Home() {
 
   return (
     <>
-      <Navbar isAdmin={isAdmin} />
+      <Navbar isAdmin={isAdmin} minimal />
       <HomeClient />
     </>
   );
