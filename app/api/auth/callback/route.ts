@@ -3,6 +3,9 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { allocateMemberId } from '@/lib/member-id';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
+import { clientIp } from '@/lib/http';
+import { getEnv } from '@/lib/env';
 
 // Only allow same-origin relative redirects. Reject absolute URLs and
 // protocol-relative / backslash forms that could change the host.
@@ -29,6 +32,13 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
   const next = safeNext(searchParams.get('next'));
+
+  const rateLimitKey = `GET:/api/auth/callback:${clientIp(request)}`;
+  const rateLimitResult = rateLimit(rateLimitKey, { rpm: getEnv().RATE_LIMIT_RPM });
+  if (!rateLimitResult.allowed) {
+    logger.warn('callback_rate_limited', { key: rateLimitKey });
+    return NextResponse.redirect(`${origin}/login?error=rate_limited`);
+  }
 
   if (!code) {
     return NextResponse.redirect(`${origin}/login?error=missing_code`);
