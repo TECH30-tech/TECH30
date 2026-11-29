@@ -43,6 +43,18 @@ Add these to `.env.local` (and to the host's environment). All three are server-
 - OAuth App callback URL: `<NEXT_PUBLIC_APP_URL>/api/github/callback`, for example `http://localhost:3000/api/github/callback`. Use one app per environment.
 - This only links a GitHub account to a signed-in member. Do **not** enable GitHub as a sign-in provider in Supabase.
 
+## Applications (/apply)
+
+- `SUBMISSION_DEADLINE`: server-only, ISO 8601 with an offset, for example `2027-01-31T23:59:59+05:30`. Missing or malformed means no writes.
+- The database also needs the cycle and a deadline (read by Row Level Security). Writes are allowed only while **both** deadlines are in the future, so keep them equal:
+
+  ```sql
+  INSERT INTO apply_config (cycle, deadline) VALUES (1, '2027-01-31 23:59:59+05:30')
+  ON CONFLICT (id) DO UPDATE SET cycle = excluded.cycle, deadline = excluded.deadline;
+  ```
+
+- Re-run `supabase/submissions_rls.sql` after it changes.
+
 ## Notes
 
 - The membership card (`app/profile/ProfileClient.tsx`, `app/lib/canvas.ts`, `app/lib/sigils.ts`, `SigilEditor`) is intentionally unchanged.

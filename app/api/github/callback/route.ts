@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const githubLogin = await fetchVerifiedLogin(code, config);
+    // OWNER: github_login is server-set; accounts must not be able to write it.
     await prisma.profile.update({ where: { id: user.id }, data: { githubLogin } });
   } catch (error) {
     logger.warn('github_link_failed', { errorName: error instanceof Error ? error.name : 'UnknownError' });

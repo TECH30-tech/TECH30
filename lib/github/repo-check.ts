@@ -89,10 +89,15 @@ async function rateLimitDelay(res: Response): Promise<number | null> {
   return untilReset > 0 ? untilReset : 60;
 }
 
-async function get<T>(path: string, token: string, schema: z.ZodType<T>): Promise<Hit<T>> {
+export interface CheckOptions {
+  /** Ask GitHub again instead of reading the cache. */
+  fresh?: boolean;
+}
+
+async function get<T>(path: string, token: string, schema: z.ZodType<T>, options: CheckOptions = {}): Promise<Hit<T>> {
   const key = path.toLowerCase();
   const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.hit as Hit<T>;
+  if (!options.fresh && cached && cached.expires > Date.now()) return cached.hit as Hit<T>;
 
   let res: Response;
   let data: T | null = null;
@@ -127,8 +132,8 @@ async function get<T>(path: string, token: string, schema: z.ZodType<T>): Promis
 }
 
 // With per_page=1 the number of the last page is the number of commits.
-async function countCommits(path: string, token: string): Promise<number> {
-  const hit = await get(path, token, commitsSchema);
+async function countCommits(path: string, token: string, options: CheckOptions): Promise<number> {
+  const hit = await get(path, token, commitsSchema, options);
   if (hit.status !== 200) return 0; // 409: empty repository
   const last = hit.link?.match(/[?&]page=(\d+)[^>]*>;\s*rel="last"/);
   return last ? Number(last[1]) : (hit.data ?? 0);
@@ -138,9 +143,14 @@ async function countCommits(path: string, token: string): Promise<number> {
  * login must come from the verified GitHub link, never from user input.
  * Commit counts cover the default branch, merge commits included.
  */
-export async function checkRepo(repo: RepoRef, login: string, token: string): Promise<RepoCheck> {
+export async function checkRepo(
+  repo: RepoRef,
+  login: string,
+  token: string,
+  options: CheckOptions = {},
+): Promise<RepoCheck> {
   try {
-    const info = await get(`/repos/${repo.owner}/${repo.name}`, token, repoSchema);
+    const info = await get(`/repos/${repo.owner}/${repo.name}`, token, repoSchema, options);
     if (!info.data) return { result: 'not_found' };
     if (info.data.private || (info.data.visibility ?? 'public') !== 'public') return { result: 'private' };
 
@@ -149,21 +159,21 @@ export async function checkRepo(repo: RepoRef, login: string, token: string): Pr
     const base = `/repos/${owner}/${name}`;
 
     const [total, mine] = await Promise.all([
-      countCommits(`${base}/commits?per_page=1`, token),
-      countCommits(`${base}/commits?per_page=1&author=${encodeURIComponent(login)}`, token),
+      countCommits(`${base}/commits?per_page=1`, token, options),
+      countCommits(`${base}/commits?per_page=1&author=${encodeURIComponent(login)}`, token, options),
     ]);
     if (mine === 0 || total === 0) return { result: 'not_contributor' };
 
     const statsPath = `${base}/stats/contributors`;
     const [languages, firstStats] = await Promise.all([
-      get(`${base}/languages`, token, languagesSchema),
-      get(statsPath, token, statsSchema),
+      get(`${base}/languages`, token, languagesSchema, options),
+      get(statsPath, token, statsSchema, options),
     ]);
     let stats = firstStats;
     for (const delay of STATS_RETRY_DELAYS_MS) {
       if (stats.status !== 202) break;
       await sleep(delay);
-      stats = await get(statsPath, token, statsSchema);
+      stats = await get(statsPath, token, statsSchema, options);
     }
     if (stats.status === 202) return { result: 'checking', retry_after: CHECKING_RETRY_S };
 

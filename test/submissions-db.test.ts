@@ -80,6 +80,18 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
       assert.equal(await count(tx, `user_id = '${a}' AND parts = 'edited'`), 1);
     }));
 
+  test('a draft repository is writable, a submitted row is not', () =>
+    scenario(async (tx, a) => {
+      await asUser(tx, a);
+      await run(tx, insert(a));
+      assert.equal(await run(tx, `UPDATE submissions SET repo_owner = 'acme', repo_name = 'rocket'`), 1);
+      await asOwner(tx);
+      await run(tx, `UPDATE submissions SET status = 'submitted', github_login = 'octocat' WHERE user_id = '${a}'`);
+      await asUser(tx, a);
+      assert.equal(await run(tx, `UPDATE submissions SET parts = 'changed'`), 0);
+      assert.equal(await count(tx, `status = 'submitted' AND parts = 'mine'`), 1);
+    }));
+
   test("A cannot read or write B's row", () =>
     scenario(async (tx, a, b) => {
       await asUser(tx, b);
@@ -140,8 +152,6 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
         `github_login = 'someone'`,
         `status = 'submitted'`,
         `submitted_at = now()`,
-        `repo_owner = 'someone'`,
-        `repo_name = 'repo'`,
         `repo_snapshot = '{}'`,
         'cycle = 2',
         `user_id = '${a}'`,
@@ -149,7 +159,7 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
         await fails(tx, RLS_DENIED, `UPDATE submissions SET ${set}`);
       }
       await asOwner(tx);
-      await run(tx, 'DELETE FROM submissions');
+      await run(tx, `DELETE FROM submissions WHERE user_id = '${a}'`);
       await asUser(tx, a);
       await fails(tx, RLS_DENIED, `INSERT INTO submissions (user_id, cycle, github_login) VALUES ('${a}', 1, 'someone')`);
       await fails(tx, RLS_DENIED, `INSERT INTO submissions (user_id, cycle, status) VALUES ('${a}', 1, 'submitted')`);
@@ -176,17 +186,18 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
     scenario(async (tx, a) => {
       await fails(tx, CHECK, `INSERT INTO submissions (user_id, cycle, status) VALUES ('${a}', 1, 'submitted')`);
       await run(tx, insert(a));
-      await fails(tx, CHECK, `UPDATE submissions SET status = 'submitted'`);
-      await fails(tx, CHECK, `UPDATE submissions SET status = 'approved'`);
-      assert.equal(await run(tx, `UPDATE submissions SET status = 'submitted', github_login = 'octocat'`), 1);
-      await fails(tx, CHECK, 'UPDATE submissions SET github_login = NULL');
+      const mine = `WHERE user_id = '${a}'`;
+      await fails(tx, CHECK, `UPDATE submissions SET status = 'submitted' ${mine}`);
+      await fails(tx, CHECK, `UPDATE submissions SET status = 'approved' ${mine}`);
+      assert.equal(await run(tx, `UPDATE submissions SET status = 'submitted', github_login = '${a}' ${mine}`), 1);
+      await fails(tx, CHECK, `UPDATE submissions SET github_login = NULL ${mine}`);
     }));
 
   test('updated_at is maintained by the database', () =>
     scenario(async (tx, a) => {
       await run(tx, `INSERT INTO submissions (user_id, cycle, updated_at) VALUES ('${a}', 1, '2000-01-01')`);
-      await run(tx, `UPDATE submissions SET parts = 'x', updated_at = '2000-01-01'`);
-      assert.equal(await count(tx, 'updated_at = now()'), 1);
+      await run(tx, `UPDATE submissions SET parts = 'x', updated_at = '2000-01-01' WHERE user_id = '${a}'`);
+      assert.equal(await count(tx, `user_id = '${a}' AND updated_at = now()`), 1);
     }));
 
   test('the config table holds one row only', () =>
@@ -199,6 +210,6 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
     scenario(async (tx, a) => {
       await run(tx, insert(a));
       await run(tx, `DELETE FROM profiles WHERE id = '${a}'`);
-      assert.equal(await count(tx, 'true'), 0);
+      assert.equal(await count(tx, `user_id = '${a}'`), 0);
     }));
 });
