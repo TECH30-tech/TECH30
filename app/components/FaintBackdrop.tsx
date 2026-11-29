@@ -18,24 +18,10 @@ function flakes() {
   });
 }
 
-// Faint backdrop for pages that don't need the full homepage boot reveal.
-// Grid plus either lightweight CSS-only snow or the homepage grain.
+// Atmosphere over the shared ground: lightweight CSS-only snow, or grain.
 export function FaintBackdrop({ atmosphere = "snow" }: Props) {
   return (
     <>
-      {/* faint grid */}
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          pointerEvents: "none",
-          zIndex: 0,
-          backgroundImage:
-            "linear-gradient(to right, rgba(233,231,224,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(233,231,224,0.03) 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-        }}
-      />
-
       {atmosphere === "grain" ? (
         <div
           className="t30-grain"

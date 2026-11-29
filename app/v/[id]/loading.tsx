@@ -3,7 +3,6 @@ export default function ProfileLoading() {
     <main
       style={{
         minHeight: "100vh",
-        background: "#0a0a0a",
         color: "#e9e7e0",
         fontFamily: "var(--font-space-mono), ui-monospace, monospace",
         display: "flex",
