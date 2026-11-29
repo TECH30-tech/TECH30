@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
 export default function LoginForm() {
   const params = useSearchParams();
   const errorCode = params.get("error") || "";
+  const redirectTo = params.get("redirectTo") || "/profile";
   const message =
     MESSAGES[errorCode] || (errorCode ? "Something went wrong. Try again." : "");
   const scrambledTitle = useScramble("ESTABLISH SIGNAL", true, 360);
@@ -71,6 +72,7 @@ export default function LoginForm() {
           label="CONTINUE WITH GOOGLE"
           className="t30-transit-btn"
           style={{ width: "100%" }}
+          redirectTo={redirectTo}
         />
 
         {message && (

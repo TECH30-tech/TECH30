@@ -57,8 +57,9 @@ TECH30 is a new KIIT tech society. This repo turns its teaser site into a member
 - The Supabase anon/publishable key is public by design. The DB password and any service-role/secret key are not.
 - `isAdmin`/`isOwner` are set only by hand via `supabase/make_admin.sql` / `supabase/make_owner.sql`. No page or API may promote an owner. Admin checks run server-side against the DB on every request.
 - Pending users never appear on public routes (`/v/<memberId>`, `/api/membership/<id>`, `/api/leaderboard`, `/members`).
-- Keep: `safeNext` open-redirect guard, CSP in `next.config`, per-route rate limits. Email/password signup stays disabled in Supabase.
+- Keep: `safeNext` open-redirect guard, per-route rate limits, and nonce-based CSP generated in `proxy.ts`. Email/password signup stays disabled in Supabase.
 - `.gitignore` exists; `.env.local` is not committed. Still check `git log --all -- .env.local` for leaked secrets.
+- Per-IP rate limits assume the app runs behind a trusted proxy/edge that overwrites `x-real-ip` (Vercel does). Verify this holds in production, or direct-to-Node deployments can spoof their IP and bypass limits.
 
 ## Models to prefer for this project
 

@@ -27,7 +27,7 @@ interface RouteOptions<P> {
   // 'optional' → fetch user if available, never 401
   // false/undef → don't touch the auth layer
   auth?: boolean | 'optional';
-  rateLimit?: { rpm: number; burst?: number } | false;
+  rateLimit?: { rpm: number; burst?: number; key?: string } | false;
   paramsSchema?: z.ZodType<P>;
 }
 
@@ -52,7 +52,7 @@ export function fail(
   );
 }
 
-function clientIp(request: NextRequest): string {
+export function clientIp(request: NextRequest): string {
   // Prefer x-real-ip: it's a single value set by the trusted proxy/edge and
   // is harder to spoof than the leftmost x-forwarded-for entry, which the
   // client controls. This still assumes the app sits behind a proxy that
@@ -89,6 +89,10 @@ export function notFound(message = 'Not found'): never {
 
 export function badRequest(message: string, details?: unknown): never {
   throw new HttpError('bad_request', message, 400, details);
+}
+
+export function serverError(message: string, details?: unknown): never {
+  throw new HttpError('server_error', message, 500, details);
 }
 
 export function validate<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -130,7 +134,8 @@ export function defineRoute<T, P = Record<string, string>>(
 
     if (options.rateLimit !== false) {
       const rl = options.rateLimit ?? { rpm: env.RATE_LIMIT_RPM };
-      const key = `${request.method}:${new URL(request.url).pathname}:${clientIp(request)}`;
+      const pathname = new URL(request.url).pathname;
+      const key = `${request.method}:${rl.key ?? pathname}:${clientIp(request)}`;
       const result = rateLimit(key, rl);
       if (!result.allowed) {
         logger.warn('rate_limited', { requestId, key, resetMs: result.resetMs });
@@ -195,4 +200,4 @@ export function defineRoute<T, P = Record<string, string>>(
   };
 }
 
-export const uuidSchema = z.string().uuid();
+
