@@ -55,7 +55,7 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
   {
     auth: true,
     paramsSchema,
-    rateLimit: { rpm: 30, burst: 10 },
+    rateLimit: { rpm: 30, burst: 10, key: 'admin-members' },
   }
 );
 
@@ -99,6 +99,6 @@ export const DELETE = defineRoute<unknown, AdminMemberParams>(
   {
     auth: true,
     paramsSchema,
-    rateLimit: { rpm: 30, burst: 10 },
+    rateLimit: { rpm: 30, burst: 10, key: 'admin-members' },
   }
 );

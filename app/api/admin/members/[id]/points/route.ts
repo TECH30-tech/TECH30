@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/guards';
 import { pointsAwardSchema } from '@/lib/validations/points';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidateTag } from 'next/cache';
 
 interface PointsParams {
   id: string;
@@ -49,7 +49,6 @@ export const POST = defineRoute<unknown, PointsParams>(
       },
     });
 
-    revalidatePath('/leaderboard');
     revalidateTag('leaderboard', { expire: 0 });
 
     return { success: true };
@@ -57,6 +56,6 @@ export const POST = defineRoute<unknown, PointsParams>(
   {
     auth: true,
     paramsSchema,
-    rateLimit: { rpm: 30, burst: 10 },
+    rateLimit: { rpm: 30, burst: 10, key: 'admin-points' },
   }
 );
