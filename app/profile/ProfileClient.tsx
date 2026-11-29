@@ -7,6 +7,7 @@ import { drawCard } from "../lib/canvas";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "../lib/constants";
 import { Navbar } from "../components/Navbar";
 import { SigilEditor } from "./SigilEditor";
+import type { ProfileJson } from "@/lib/profile";
 import "./profile.css";
 
 interface Member {
@@ -58,7 +59,13 @@ function Val({ children }: { children: React.ReactNode }) {
   return <span style={{ animation: "t30-fadein 0.3s ease forwards" }}>{children}</span>;
 }
 
-export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
+export default function ProfileClient({
+  isAdmin,
+  initialProfile,
+}: {
+  isAdmin?: boolean;
+  initialProfile: ProfileJson;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const hashSigilRef = useRef<boolean[]>([]);
@@ -89,6 +96,7 @@ export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
   const [saveError, setSaveError] = useState("");
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasLoadedForm, setHasLoadedForm] = useState(false);
+  const skipHydrationSaveRef = useRef(true);
   const [memberStatus, setMemberStatus] = useState<string>("");
   const scrambledDl = useScramble("Download Credential", dlScramKey, 280);
   const scrambledCopy = useScramble("Copy Handle", copyScramKey, 260);
@@ -98,9 +106,7 @@ export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch("/api/profile");
-        const json = await res.json().catch(() => ({}));
-        const profile = json?.data?.profile;
+        const profile = initialProfile;
         if (!profile?.email) {
           setTimeout(() => setLoaded(true), 380);
           return;
@@ -113,8 +119,10 @@ export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
           year: profile.year ? String(profile.year) : "",
           role: profile.role || "",
           issued: profile.created_at ? new Date(profile.created_at).getTime() : Date.now(),
-          avatarUrl: profile.avatar_url,
+          avatarUrl: profile.avatar_url ?? undefined,
           customSigil: profile.custom_sigil,
+          // Real public id, so the card matches /v/<memberId> from first paint.
+          memberId: profile.membership_id ?? undefined,
         };
         setMember(M);
         setMemberStatus(profile.status || "");
@@ -244,6 +252,11 @@ export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
 
   useEffect(() => {
     if (!hasLoadedForm) return;
+    // The first run is the form being filled from the server; nothing to save.
+    if (skipHydrationSaveRef.current) {
+      skipHydrationSaveRef.current = false;
+      return;
+    }
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => {
       saveTimeoutRef.current = null;

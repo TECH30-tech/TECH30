@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getIsAdmin, getIsOwner } from "@/lib/guards";
+import { getSessionUser } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { MemberStatus } from "@prisma/client";
 import { AdminClient } from "./AdminClient";
@@ -33,18 +32,23 @@ export interface RecentAward {
 }
 
 export default async function AdminPage() {
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  if (!(await getIsAdmin(user.id))) {
+  // One lookup for both roles, always from the DB (never from the JWT).
+  const me = await prisma.profile.findUnique({
+    where: { id: user.id },
+    select: { isAdmin: true, isOwner: true },
+  });
+  if (!me || (!me.isAdmin && !me.isOwner)) {
     notFound();
   }
+  const isOwner = me.isOwner;
 
-  const [profiles, isOwner, recentLogs] = await Promise.all([
+  const [profiles, recentLogs] = await Promise.all([
     prisma.profile.findMany({
       select: {
         id: true,
@@ -58,7 +62,6 @@ export default async function AdminPage() {
       },
       orderBy: { createdAt: "desc" },
     }),
-    getIsOwner(user.id),
     prisma.activityLog.findMany({
       where: { action: "points_awarded" },
       orderBy: { createdAt: "desc" },

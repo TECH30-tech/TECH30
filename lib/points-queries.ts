@@ -47,19 +47,6 @@ function toEntry(profile: ProfileSelect | undefined, points: number): Leaderboar
   };
 }
 
-async function approvedUserIds(): Promise<string[]> {
-  const rows = await prisma.profile.findMany({
-    where: { status: { in: APPROVED_STATUSES } },
-    select: { id: true },
-  });
-  return rows.map((r) => r.id);
-}
-
-const approvedUserIdsCached = unstable_cache(approvedUserIds, ['approved-user-ids'], {
-  revalidate: 60,
-  tags: ['leaderboard', 'members'],
-});
-
 function activityLogWhere(
   period: LeaderboardPeriod,
   extra: Prisma.ActivityLogWhereInput = {}
@@ -81,22 +68,20 @@ async function getLeaderboardEntriesRaw(
   period: LeaderboardPeriod,
   take: number
 ): Promise<LeaderboardEntry[]> {
-  const ids = await approvedUserIdsCached();
-  if (ids.length === 0) return [];
+  // activityLogWhere already limits to approved users via the relation filter.
+  const aggregated = await prisma.activityLog.groupBy({
+    by: ['userId'],
+    where: activityLogWhere(period),
+    _sum: { points: true },
+    orderBy: { _sum: { points: 'desc' } },
+    take,
+  });
+  if (aggregated.length === 0) return [];
 
-  const [aggregated, profiles] = await Promise.all([
-    prisma.activityLog.groupBy({
-      by: ['userId'],
-      where: activityLogWhere(period, { userId: { in: ids } }),
-      _sum: { points: true },
-      orderBy: { _sum: { points: 'desc' } },
-      take,
-    }),
-    prisma.profile.findMany({
-      where: { status: { in: APPROVED_STATUSES } },
-      select: profileSelect,
-    }),
-  ]);
+  const profiles = await prisma.profile.findMany({
+    where: { id: { in: aggregated.map((a) => a.userId) }, status: { in: APPROVED_STATUSES } },
+    select: profileSelect,
+  });
 
   const byId = new Map(profiles.map((p) => [p.id, p]));
 
@@ -143,12 +128,9 @@ export async function countHigherScores(
   points: number,
   period: LeaderboardPeriod
 ): Promise<number> {
-  const ids = await approvedUserIdsCached();
-  if (ids.length === 0) return 0;
-
   const aggregated = await prisma.activityLog.groupBy({
     by: ['userId'],
-    where: activityLogWhere(period, { userId: { in: ids } }),
+    where: activityLogWhere(period),
     _sum: { points: true },
     having: { points: { _sum: { gt: points } } },
   });

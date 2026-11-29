@@ -27,9 +27,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims also refreshes an expired session, and verifies the JWT locally
+  // when the project uses asymmetric signing keys (no Auth round trip).
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ?? null;
 
   const pathname = request.nextUrl.pathname;
   const requiresAuth = PROTECTED_PREFIXES.some(

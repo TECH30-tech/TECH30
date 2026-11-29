@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { MemberStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "@/lib/constants";
@@ -14,19 +15,36 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
+// generateMetadata and the page both need this row; cache() makes it one query.
+const getPublicProfile = cache((id: string) =>
+  prisma.profile.findFirst({
+    where: {
+      memberId: id,
+      status: { in: [MemberStatus.member, MemberStatus.probationary] },
+    },
+    select: {
+      name: true,
+      headline: true,
+      bio: true,
+      branch: true,
+      year: true,
+      role: true,
+      links: true,
+      avatarUrl: true,
+      memberId: true,
+      status: true,
+      createdAt: true,
+    },
+  })
+);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   if (!MEMBER_ID_RE.test(id)) {
     return { title: "Not found // TECH30" };
   }
 
-  const profile = await prisma.profile.findFirst({
-    where: {
-      memberId: id,
-      status: { in: [MemberStatus.member, MemberStatus.probationary] },
-    },
-    select: { name: true, headline: true, bio: true },
-  });
+  const profile = await getPublicProfile(id);
 
   const title = profile?.name ? `${profile.name} // TECH30` : "TECH30 Member";
   const description =
@@ -54,25 +72,7 @@ export default async function PublicProfilePage({ params }: Props) {
   const { id } = await params;
   if (!MEMBER_ID_RE.test(id)) notFound();
 
-  const profile = await prisma.profile.findFirst({
-    where: {
-      memberId: id,
-      status: { in: [MemberStatus.member, MemberStatus.probationary] },
-    },
-    select: {
-      name: true,
-      headline: true,
-      bio: true,
-      branch: true,
-      year: true,
-      role: true,
-      links: true,
-      avatarUrl: true,
-      memberId: true,
-      status: true,
-      createdAt: true,
-    },
-  });
+  const profile = await getPublicProfile(id);
   if (!profile || !profile.memberId) notFound();
 
   const handle = `${BRAND_HANDLE_PREFIX}${profile.memberId}`;

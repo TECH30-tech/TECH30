@@ -4,6 +4,7 @@ import { defineRoute, notFound, readJson, validate } from '@/lib/http';
 import { profileSchema } from '@/lib/validations/profile';
 import { revalidateTag } from 'next/cache';
 import type { MembershipCard } from '@/types/membership';
+import { toProfileJson } from '@/lib/profile';
 
 export const GET = defineRoute(
   async ({ user }) => {
@@ -39,26 +40,7 @@ export const GET = defineRoute(
       : null;
 
     return {
-      profile: {
-        id: profile.id,
-        name: profile.name,
-        email: profile.email,
-        branch: profile.branch,
-        year: profile.year,
-        role: profile.role,
-        interests: profile.interests,
-        avatar_url: profile.avatarUrl,
-        membership_id: profile.memberId,
-        cohort: profile.cohort,
-        headline: profile.headline,
-        bio: profile.bio,
-        links: profile.links,
-        custom_sigil: profile.customSigil,
-        status: profile.status,
-        is_admin: profile.isAdmin,
-        created_at: profile.createdAt.toISOString(),
-        updated_at: profile.updatedAt.toISOString(),
-      },
+      profile: toProfileJson(profile),
       communities,
       membership,
     };
@@ -92,26 +74,7 @@ export const PATCH = defineRoute(
     revalidateTag('members', { expire: 0 });
     revalidateTag('leaderboard', { expire: 0 });
 
-    return {
-      id: updated.id,
-      name: updated.name,
-      email: updated.email,
-      branch: updated.branch,
-      year: updated.year,
-      role: updated.role,
-      interests: updated.interests,
-      avatar_url: updated.avatarUrl,
-      membership_id: updated.memberId,
-      cohort: updated.cohort,
-      headline: updated.headline,
-      bio: updated.bio,
-      links: updated.links,
-      custom_sigil: updated.customSigil,
-      status: updated.status,
-      is_admin: updated.isAdmin,
-      created_at: updated.createdAt.toISOString(),
-      updated_at: updated.updatedAt.toISOString(),
-    };
+    return toProfileJson(updated);
   },
   { auth: true, rateLimit: { rpm: 20 } }
 );

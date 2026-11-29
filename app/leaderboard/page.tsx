@@ -16,7 +16,7 @@ import { Navbar } from "@/app/components/Navbar";
 import { CornerBrackets } from "@/app/components/CornerBrackets";
 import { PageLabels } from "@/app/components/PageLabels";
 import { FaintBackdrop } from "@/app/components/FaintBackdrop";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/supabase/server";
 import { getIsAdmin } from "@/lib/guards";
 
 export const dynamic = "force-dynamic";
@@ -56,11 +56,11 @@ export default async function LeaderboardPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
   const period: Period = params.period === "month" ? "month" : "all";
 
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const isAdmin = user ? await getIsAdmin(user.id) : false;
-
-  const entries = await getLeaderboardEntries(period, TAKE);
+  const user = await getSessionUser();
+  const [isAdmin, entries] = await Promise.all([
+    user ? getIsAdmin(user.id) : false,
+    getLeaderboardEntries(period, TAKE),
+  ]);
   const topFifty = rankWithTies(entries);
 
   let yourRow: (LeaderboardEntry & { rank: number }) | null = null;

@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z, type ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
-import type { User } from '@supabase/supabase-js';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSessionUser, type SessionUser } from '@/lib/supabase/server';
 import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
@@ -18,7 +17,7 @@ export type ApiResponse<T> = ApiOk<T> | ApiErr;
 interface HandlerContext<P> {
   request: NextRequest;
   params: P;
-  user: User | null;
+  user: SessionUser | null;
   requestId: string;
 }
 
@@ -216,15 +215,12 @@ export function defineRoute<T, P = Record<string, string>>(
         params = parsed.data;
       }
 
-      let user: User | null = null;
+      let user: SessionUser | null = null;
       if (options.auth) {
-        const supabase = await createServerSupabaseClient();
-        const { data, error } = await supabase.auth.getUser();
-        if (error) logger.warn('auth_lookup_failed', { requestId });
-        if (!data.user && options.auth !== 'optional') {
+        user = await getSessionUser();
+        if (!user && options.auth !== 'optional') {
           return fail('unauthorized', 'Unauthorized', 401, requestId);
         }
-        user = data.user;
       }
 
       // Cookie authenticated writes must originate from the configured app.

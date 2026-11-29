@@ -19,7 +19,7 @@ import { Navbar } from "@/app/components/Navbar";
 import { CornerBrackets } from "@/app/components/CornerBrackets";
 import { PageLabels } from "@/app/components/PageLabels";
 import { FaintBackdrop } from "@/app/components/FaintBackdrop";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/supabase/server";
 import { getIsAdmin } from "@/lib/guards";
 
 export const dynamic = "force-dynamic";
@@ -54,9 +54,10 @@ export default async function MembersPage({ searchParams }: Props) {
   };
   const rawPage = scalar(params.page, 16);
 
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const isAdmin = user ? await getIsAdmin(user.id) : false;
+  const user = await getSessionUser();
+  // Started now, awaited after the member queries so they run in parallel.
+  const isAdminPromise = user ? getIsAdmin(user.id) : Promise.resolve(false);
+  isAdminPromise.catch(() => {}); // still throws at the await below; just not "unhandled"
 
   const listSelect = {
     name: true,
@@ -90,14 +91,14 @@ export default async function MembersPage({ searchParams }: Props) {
     members = base.members;
     probationary = base.probationary;
   } else {
-    const options = await getFilterOptions();
-    branches = options.branches;
-    years = options.years;
-
-    [membersCount, probationaryCount] = await Promise.all([
+    let options: { branches: string[]; years: number[] };
+    [options, membersCount, probationaryCount] = await Promise.all([
+      getFilterOptions(),
       prisma.profile.count({ where: buildWhere(MemberStatus.member, filters) }),
       prisma.profile.count({ where: buildWhere(MemberStatus.probationary, filters) }),
     ]);
+    branches = options.branches;
+    years = options.years;
 
     const membersPagination = paginate(membersCount, rawPage, MEMBERS_PAGE_SIZE);
     const probationaryPagination = paginate(
@@ -132,6 +133,7 @@ export default async function MembersPage({ searchParams }: Props) {
   );
 
   const totalCount = membersCount + probationaryCount;
+  const isAdmin = await isAdminPromise;
 
   function href(overrides: Record<string, string | undefined>) {
     const next = new URLSearchParams();

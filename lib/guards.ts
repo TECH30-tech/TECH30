@@ -10,15 +10,6 @@ export async function getIsAdmin(userId: string | null | undefined): Promise<boo
   return profile?.isAdmin || profile?.isOwner || false;
 }
 
-export async function getIsOwner(userId: string | null | undefined): Promise<boolean> {
-  if (!userId) return false;
-  const profile = await prisma.profile.findUnique({
-    where: { id: userId },
-    select: { isOwner: true },
-  });
-  return profile?.isOwner ?? false;
-}
-
 export async function requireAdmin(userId: string | null | undefined): Promise<void> {
   if (!userId) {
     notFound();
