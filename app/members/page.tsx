@@ -16,7 +16,6 @@ import { SigilAvatar } from "@/app/components/SigilAvatar";
 import { hashSigil } from "@/app/lib/sigils";
 import { hashStr } from "@/app/lib/utils";
 import { Navbar } from "@/app/components/Navbar";
-import { CornerBrackets } from "@/app/components/CornerBrackets";
 import { PageLabels } from "@/app/components/PageLabels";
 import { FaintBackdrop } from "@/app/components/FaintBackdrop";
 import { getSessionUser } from "@/lib/supabase/server";
@@ -158,7 +157,6 @@ export default async function MembersPage({ searchParams }: Props) {
     <>
       <Navbar isAdmin={isAdmin} />
       <FaintBackdrop atmosphere="grain" />
-      <CornerBrackets />
       <PageLabels
         kicker={["MEMBER DIRECTORY", "TECH30"]}
         bottomLine="ACTIVE NODES ON THE NETWORK"

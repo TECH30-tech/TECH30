@@ -341,17 +341,6 @@ export default function ProfileClient({
 
   return (
     <>
-      {/* bottom corners only */}
-      {(["bl", "br"] as const).map((pos) => (
-        <div key={pos} style={{
-          position: "fixed", width: 20, height: 20, zIndex: 40, opacity: 0.25, pointerEvents: "none",
-          ...(pos === "bl" ? { bottom: 22, left: 22 } : { bottom: 22, right: 22 }),
-        }}>
-          <span style={{ position: "absolute", background: "#e9e7e0", width: 20, height: 1, bottom: 0, ...(pos === "bl" ? { left: 0 } : { right: 0 }) }} />
-          <span style={{ position: "absolute", background: "#e9e7e0", width: 1, height: 20, bottom: 0, ...(pos === "bl" ? { left: 0 } : { right: 0 }) }} />
-        </div>
-      ))}
-
       <Navbar isAdmin={isAdmin} />
 
       <main className="profile-page">
