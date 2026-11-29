@@ -393,7 +393,7 @@ body.modal-open main {
   --home-scale: 0.86;
 }
 .t30-home {
-  position: relative; z-index: 10; min-height: 100vh; padding-top: calc(58px * var(--home-scale));
+  position: relative; z-index: 10; min-height: 100vh; padding-top: 58px;
   display: flex; flex-wrap: wrap; color: #ece8df;
   container: t30-home / inline-size;
 }
