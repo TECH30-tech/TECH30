@@ -30,6 +30,19 @@ Open [http://localhost:3000](http://localhost:3000).
 - Email provider disabled in Supabase.
 - Run `supabase/make_admin.sql` by hand to promote the first admin.
 
+## GitHub setup (/apply)
+
+Add these to `.env.local` (and to the host's environment). All three are server-only.
+
+| Variable | Where it comes from |
+|---|---|
+| `GITHUB_TOKEN` | GitHub → Settings → Developer settings → Fine-grained tokens. Repository access: **Public repositories (read-only)**, no other permission. |
+| `GITHUB_CLIENT_ID` | A GitHub **OAuth App** (Developer settings → OAuth Apps). |
+| `GITHUB_CLIENT_SECRET` | Generated on the same OAuth App. |
+
+- OAuth App callback URL: `<NEXT_PUBLIC_APP_URL>/api/github/callback`, for example `http://localhost:3000/api/github/callback`. Use one app per environment.
+- This only links a GitHub account to a signed-in member. Do **not** enable GitHub as a sign-in provider in Supabase.
+
 ## Notes
 
 - The membership card (`app/profile/ProfileClient.tsx`, `app/lib/canvas.ts`, `app/lib/sigils.ts`, `SigilEditor`) is intentionally unchanged.

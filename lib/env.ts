@@ -16,6 +16,11 @@ const schema = z
     DATABASE_URL: z.string().url(),
     DIRECT_URL: z.string().url().optional(),
     RATE_LIMIT_RPM: z.coerce.number().int().min(1).default(60),
+    // /apply, server only. Optional so the app boots without them; the routes
+    // that need them answer "not configured".
+    GITHUB_TOKEN: z.string().optional(),
+    GITHUB_CLIENT_ID: z.string().optional(),
+    GITHUB_CLIENT_SECRET: z.string().optional(),
   })
   .transform((data) => {
     const publishable =
