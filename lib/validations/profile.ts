@@ -10,7 +10,7 @@ export const profileSchema = z.object({
   interests: z.array(z.string().trim().max(30)).max(10).optional(),
   headline: z.string().trim().max(120).optional().nullable(),
   bio: z.string().trim().max(500).optional().nullable(),
-  links: z.array(z.string().url().max(200)).max(3).optional(),
+  links: z.array(z.string().url().max(200).refine((u) => u.startsWith('https://'), 'Links must use https://')).max(3).optional(),
   custom_sigil: z.array(z.boolean()).length(25).optional(),
 });
 
