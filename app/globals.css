@@ -391,6 +391,8 @@ body.modal-open main {
 /* ===== HOME (console layout) ===== */
 .t30-home {
   --home-scale: 0.86;
+  --home-hero-shift-x: 40px;
+  --home-hero-shift-y: 32px;
 }
 .t30-home {
   position: relative; z-index: 10; min-height: 100vh; padding-top: 58px;
@@ -400,6 +402,9 @@ body.modal-open main {
 .t30-home-hero {
   flex: 999 1 calc(640px * var(--home-scale)); min-width: 0;
   padding: calc(56px * var(--home-scale)) calc(40px * var(--home-scale)) calc(56px * var(--home-scale)) calc(64px * var(--home-scale));
+  /* nudge right and up; padding only, so the headline animation is untouched */
+  padding-left: calc(64px * var(--home-scale) + var(--home-hero-shift-x));
+  padding-bottom: calc(56px * var(--home-scale) + 2 * var(--home-hero-shift-y));
   display: flex; flex-direction: column; justify-content: center;
   container-type: inline-size;
 }
@@ -449,6 +454,7 @@ body.modal-open main {
 
 /* 640px hero + 360px rail no longer fit side by side: the rail stacks */
 @container t30-home (max-width: 999.98px) {
+  .t30-home-hero { --home-hero-shift-x: 0px; --home-hero-shift-y: 0px; }
   .t30-rail {
     flex-basis: 100%; max-width: none;
     border-left: none; border-top: 1px solid rgba(255,255,255,0.09);
