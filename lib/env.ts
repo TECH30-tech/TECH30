@@ -1,15 +1,35 @@
 import { z } from 'zod';
 
-const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
-  NEXT_PUBLIC_APP_URL: z.string().url(),
-  DATABASE_URL: z.string().url(),
-  DIRECT_URL: z.string().url().optional(),
-  RATE_LIMIT_RPM: z.coerce.number().int().min(1).default(60),
-});
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+    // New publishable key (sb_publishable_…). The legacy anon key is accepted
+    // as a fallback while deployments are migrated.
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20).optional(),
+    // New secret key (sb_secret_…). The legacy service-role key is accepted as
+    // a fallback while deployments are migrated.
+    SUPABASE_SECRET_KEY: z.string().min(20).optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
+    NEXT_PUBLIC_APP_URL: z.string().url(),
+    DATABASE_URL: z.string().url(),
+    DIRECT_URL: z.string().url().optional(),
+    RATE_LIMIT_RPM: z.coerce.number().int().min(1).default(60),
+  })
+  .transform((data) => {
+    const publishable =
+      data.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || data.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!publishable) {
+      throw new Error(
+        'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required (or legacy NEXT_PUBLIC_SUPABASE_ANON_KEY)'
+      );
+    }
+    return {
+      ...data,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
+    };
+  });
 
 type Env = z.infer<typeof schema>;
 
