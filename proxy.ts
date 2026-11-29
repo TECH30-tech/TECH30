@@ -1,27 +1,20 @@
 import { type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
-
-function buildCsp(nonce: string): string {
-  const isDev = process.env.NODE_ENV === 'development';
-  return [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https:",
-    "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; ');
-}
+import { buildCsp } from '@/lib/csp';
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const response = await updateSession(request);
+  const csp = buildCsp(nonce);
 
-  response.headers.set('x-nonce', nonce);
-  response.headers.set('Content-Security-Policy', buildCsp(nonce));
+  // Next.js stamps the nonce onto its scripts during rendering by reading
+  // the CSP from the request headers, never from the response headers.
+  // updateSession forwards these mutated headers (and the Supabase cookie
+  // refresh) via NextResponse.next({ request }).
+  request.headers.set('x-nonce', nonce);
+  request.headers.set('Content-Security-Policy', csp);
+
+  const response = await updateSession(request);
+  response.headers.set('Content-Security-Policy', csp);
 
   return response;
 }
