@@ -62,6 +62,8 @@ if (typeof setInterval !== 'undefined') {
   const FIVE_MIN = 5 * 60_000;
   setInterval(() => {
     const cutoff = Date.now() - FIVE_MIN;
-    for (const [k, v] of buckets) if (v.updatedAt < cutoff) buckets.delete(k);
+    for (const [k, v] of buckets) {
+      if (v.updatedAt < cutoff) buckets.delete(k);
+    }
   }, FIVE_MIN).unref?.();
 }

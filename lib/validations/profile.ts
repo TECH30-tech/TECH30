@@ -12,8 +12,8 @@ export const profileSchema = z.object({
   bio: z.string().trim().max(500).optional().nullable(),
   links: z
     .array(
-      z.string().max(200).url().refine((value) => /^https?:\/\//i.test(value), {
-        message: 'Links must use http or https',
+      z.string().max(200).url().refine((value) => /^https:\/\//i.test(value), {
+        message: 'Links must use https',
       })
     )
     .max(3)

@@ -3,8 +3,9 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { allocateMemberId } from '@/lib/member-id';
 import { logger } from '@/lib/logger';
-import { getEnv } from '@/lib/env';
 import { rateLimit } from '@/lib/rate-limit';
+import { clientIp } from '@/lib/http';
+import { getEnv } from '@/lib/env';
 
 // Only allow same-origin relative redirects. Reject absolute URLs and
 // protocol-relative / backslash forms that could change the host.
@@ -36,12 +37,14 @@ function redirectTo(origin: string, path: string) {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const origin = new URL(getEnv().NEXT_PUBLIC_APP_URL).origin;
-  const ip = request.headers.get('x-real-ip')?.trim()
-    || request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
-    || 'unknown';
-  const limited = rateLimit(`GET:/api/auth/callback:${ip.slice(0, 64)}`, { rpm: 20, burst: 10 });
-  if (!limited.allowed) {
+  const env = getEnv();
+  const origin = new URL(env.NEXT_PUBLIC_APP_URL).origin;
+  const rateLimitResult = rateLimit(
+    `GET:/api/auth/callback:${clientIp(request)}`,
+    { rpm: Math.min(env.RATE_LIMIT_RPM, 20), burst: 10 }
+  );
+  if (!rateLimitResult.allowed) {
+    logger.warn('callback_rate_limited');
     return NextResponse.json(
       {
         data: null,
@@ -52,7 +55,7 @@ export async function GET(request: NextRequest) {
         status: 429,
         headers: {
           'Cache-Control': 'no-store',
-          'Retry-After': Math.ceil(limited.resetMs / 1000).toString(),
+          'Retry-After': Math.ceil(rateLimitResult.resetMs / 1000).toString(),
         },
       }
     );

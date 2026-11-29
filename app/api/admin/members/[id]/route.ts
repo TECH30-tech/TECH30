@@ -85,11 +85,12 @@ export const DELETE = defineRoute<unknown, AdminMemberParams>(
 
     const adminClient = createAdminSupabaseClient();
     if (!adminClient) {
+      logger.error('admin_client_missing', { requestId });
       throw new HttpError('service_unavailable', 'Account removal is not configured', 503);
     }
     const { error } = await adminClient.auth.admin.deleteUser(params.id);
     if (error) {
-      logger.warn('auth_user_delete_failed', { requestId });
+      logger.error('auth_user_delete_failed', { requestId });
       throw new HttpError('service_unavailable', 'Account removal failed', 502);
     }
     await prisma.profile.delete({ where: { id: params.id } });

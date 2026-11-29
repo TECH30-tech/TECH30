@@ -27,7 +27,7 @@ interface RouteOptions<P> {
   // 'optional' → fetch user if available, never 401
   // false/undef → don't touch the auth layer
   auth?: boolean | 'optional';
-  rateLimit?: { rpm: number; burst?: number } | false;
+  rateLimit?: { rpm: number; burst?: number; key?: string } | false;
   rateLimitKey?: string;
   paramsSchema?: z.ZodType<P>;
 }
@@ -106,7 +106,7 @@ function safeIssues(error: z.ZodError) {
   return error.issues.map(({ path, code, message }) => ({ path, code, message }));
 }
 
-function clientIp(request: NextRequest): string {
+export function clientIp(request: NextRequest): string {
   // Prefer x-real-ip: it's a single value set by the trusted proxy/edge and
   // is harder to spoof than the leftmost x-forwarded-for entry, which the
   // client controls. This still assumes the app sits behind a proxy that
@@ -186,7 +186,7 @@ export function defineRoute<T, P = Record<string, string>>(
         const rl = options.rateLimit ?? { rpm: env.RATE_LIMIT_RPM };
         // Next routes have a fixed path template. Normalize dynamic identifiers
         // so callers cannot evade limits by cycling through arbitrary IDs.
-        const path = options.rateLimitKey ?? new URL(request.url).pathname
+        const path = options.rateLimitKey ?? rl.key ?? new URL(request.url).pathname
           .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, ':id')
           .replace(/\b(?:T30|SLZ)-(?:\d{6}-[A-Z0-9]{5}|[A-Z0-9]{4}-\d{4})\b/gi, ':memberId');
         const key = `${request.method}:${path}:${clientIp(request)}`;

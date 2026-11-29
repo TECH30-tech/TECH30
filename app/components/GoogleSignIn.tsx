@@ -10,6 +10,7 @@ interface Props {
   style?: React.CSSProperties;
   disabled?: boolean;
   onMouseEnter?: () => void;
+  redirectTo?: string;
 }
 
 export function GoogleSignIn({
@@ -18,6 +19,7 @@ export function GoogleSignIn({
   style,
   disabled = false,
   onMouseEnter,
+  redirectTo = "/profile",
 }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -26,11 +28,14 @@ export function GoogleSignIn({
     if (busy || disabled) return;
     setBusy(true);
     try {
+      const callbackUrl = new URL("/api/auth/callback", window.location.origin);
+      callbackUrl.searchParams.set("next", redirectTo);
+
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/api/auth/callback`,
+          redirectTo: callbackUrl.toString(),
         },
       });
       if (error) {

@@ -32,3 +32,18 @@ test('profile update keeps allowed fields', () => {
   assert.equal(result.data!.name, 'Ada');
   assert.equal(result.data!.year, 3);
 });
+
+test('profile links must be https', () => {
+  const good = profileSchema.safeParse({ links: ['https://example.com'] });
+  assert.equal(good.success, true);
+
+  for (const bad of [
+    'javascript:alert(document.cookie)',
+    'data:text/html,<script>alert(1)</script>',
+    'http://example.com',
+    'ftp://example.com',
+  ]) {
+    const result = profileSchema.safeParse({ links: [bad] });
+    assert.equal(result.success, false, `expected ${bad} to be rejected`);
+  }
+});
