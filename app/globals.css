@@ -216,7 +216,7 @@ body {
   display: flex; align-items: center; justify-content: center;
   text-indent: 0.16em; /* balances the trailing letter-spacing */
 }
-.t30-nav-signin { padding: 9px 16px; }
+.t30-nav-signin { padding: 7px 16px; } /* 36px tall, like the avatar */
 .t30-nav-prof:hover, .t30-nav-signin:hover { border-color: #f4f1ea; background: rgba(236,232,223,0.12); }
 .t30-nav-tab:focus-visible, .t30-nav-prof:focus-visible, .t30-nav-signin:focus-visible {
   outline: 2px solid #ece8df; outline-offset: 4px;
@@ -393,7 +393,7 @@ body.modal-open main {
   --home-scale: 0.86;
 }
 .t30-home {
-  position: relative; z-index: 10; min-height: 100vh; padding-top: calc(58px * var(--home-scale));
+  position: relative; z-index: 10; min-height: 100vh; padding-top: 58px;
   display: flex; flex-wrap: wrap; color: #ece8df;
   container: t30-home / inline-size;
 }
