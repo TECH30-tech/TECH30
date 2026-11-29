@@ -1,57 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useBootReveal } from "../hooks/useBootReveal";
 import { useHeroGlitch } from "../hooks/useHeroGlitch";
-import { useStatusDot } from "../hooks/useStatusDot";
-import { useWatchCounter } from "../hooks/useWatchCounter";
 import { BackgroundLayers } from "./BackgroundLayers";
-import { CornerBrackets } from "./CornerBrackets";
-import { PageLabels } from "./PageLabels";
+import { ChannelsRail } from "./ChannelsRail";
 import { Headline } from "./Headline";
-import { StatusBar } from "./StatusBar";
-import { RedactedBars } from "./RedactedBars";
 import { GateForm } from "./GateForm";
-import { WatchingCounter } from "./WatchingCounter";
 import { HOME_COPY, type HomePhase } from "../lib/homeContent";
-import { pickWeighted } from "../lib/utils";
 
-interface HomeClientProps {
-  statusLine: string;
-  bottomLine: string;
+// Empty string when the account has no name; never derived from the email.
+function firstNameOf(user: User): string {
+  const name = user.user_metadata?.full_name || user.user_metadata?.name;
+  return typeof name === "string" ? name.trim().split(/\s+/)[0] : "";
 }
 
-export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
-  const router = useRouter();
+export function HomeClient() {
   const [phase, setPhase] = useState<HomePhase>("lost");
-  const [lines, setLines] = useState(() => ({
-    lost: { status: statusLine, bottom: bottomLine },
-    live: { status: HOME_COPY.live.statusLines[0].text, bottom: HOME_COPY.live.bottomLines[0].text },
-  }));
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // null means signed out
+  const [firstName, setFirstName] = useState<string | null>(null);
   const showLive = useCallback(() => setPhase("live"), []);
-
-  // Random picks run after mount so the server and client first renders match
-  useEffect(() => {
-    const pick = ({ statusLines, bottomLines }: typeof HOME_COPY.lost) => ({
-      status: pickWeighted(statusLines).text,
-      bottom: pickWeighted(bottomLines).text,
-    });
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLines({ lost: pick(HOME_COPY.lost), live: pick(HOME_COPY.live) });
-  }, []);
 
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
-      setIsLoggedIn(!!data.session);
+      setFirstName(data.session ? firstNameOf(data.session.user) : null);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN") setIsLoggedIn(true);
-      if (event === "SIGNED_OUT") setIsLoggedIn(false);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) setFirstName(firstNameOf(session.user));
+      if (event === "SIGNED_OUT") setFirstName(null);
     });
 
     return () => {
@@ -60,49 +40,32 @@ export function HomeClient({ statusLine, bottomLine }: HomeClientProps) {
   }, []);
 
   const headlineRef = useRef<HTMLHeadingElement>(null);
-  const statusRef = useRef<HTMLDivElement>(null);
-  const redactedRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
   const gateRef = useRef<HTMLDivElement>(null);
   const scanRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
-  const watchCountRef = useRef<HTMLSpanElement>(null);
 
-  useBootReveal({ scanRef, coverRef, headlineRef, statusRef, redactedRef, gateRef });
+  useBootReveal({ scanRef, coverRef, headlineRef, labelRef, gateRef });
   useHeroGlitch(headlineRef, showLive);
-  useStatusDot();
-  useWatchCounter(watchCountRef);
 
   return (
     <>
       <BackgroundLayers coverRef={coverRef} scanRef={scanRef} />
-      <CornerBrackets />
-      <PageLabels kicker={HOME_COPY[phase].kicker} bottomLine={lines[phase].bottom} />
 
-      <main style={{
-        position: "relative",
-        zIndex: 10,
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center",
-        padding: "120px 24px",
-      }}>
-        <Headline headlineRef={headlineRef} lines={HOME_COPY[phase].headline} />
-        <p className="sr-only" aria-live="polite">
-          {phase === "live" ? HOME_COPY.liveAnnouncement : ""}
-        </p>
-        <StatusBar statusRef={statusRef} statusLine={lines[phase].status} />
-        <RedactedBars redactedRef={redactedRef} />
-        <GateForm
-          gateRef={gateRef}
-          isLoggedIn={isLoggedIn}
-          onTransit={() => router.push("/profile")}
-        />
+      <main className="t30-home">
+        <section className="t30-home-hero">
+          <div ref={labelRef} className="t30-home-label">
+            <span className="t30-home-dot" aria-hidden="true" />
+            <span>{HOME_COPY[phase].label}</span>
+          </div>
+          <Headline headlineRef={headlineRef} phase={phase} />
+          <p className="sr-only" aria-live="polite">
+            {phase === "live" ? HOME_COPY.liveAnnouncement : ""}
+          </p>
+          <GateForm gateRef={gateRef} firstName={firstName} />
+        </section>
+        <ChannelsRail />
       </main>
-
-      <WatchingCounter watchCountRef={watchCountRef} />
     </>
   );
 }

@@ -15,15 +15,15 @@ export function BackgroundLayers({ coverRef, scanRef }: Props) {
           inset: 0,
           pointerEvents: "none",
           zIndex: 0,
+          backgroundColor: "#1b2332",
           backgroundImage:
-            "linear-gradient(to right, rgba(233,231,224,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(233,231,224,0.03) 1px, transparent 1px)",
+            "linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
           backgroundSize: "64px 64px",
         }}
       />
 
       {/* grain */}
       <div
-        className="t30-grain"
         style={{
           position: "fixed",
           inset: "-50%",
@@ -33,7 +33,6 @@ export function BackgroundLayers({ coverRef, scanRef }: Props) {
           zIndex: 60,
           opacity: 0.035,
           backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
-          animation: "grainShift 0.6s steps(2) infinite",
         }}
       />
 

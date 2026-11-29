@@ -89,11 +89,21 @@ body {
   100% { transform: scaleY(1);    opacity: 1; }
 }
 
-/* headline glitch — layers controlled by GSAP in page.tsx */
+/* headline glitch — layers controlled by GSAP in useHeroGlitch */
+.headline {
+  display: flex; flex-direction: column; justify-content: center; align-self: flex-start;
+  height: 2.7em; /* three lines in both states, so the swap shifts nothing */
+  font-family: var(--font-anton), "Anton", sans-serif; font-weight: 400;
+  font-size: clamp(96px, 14vw, 208px); line-height: 0.9; letter-spacing: 0.01em;
+  text-transform: uppercase; color: #ece8df; margin-top: 24px; white-space: nowrap;
+}
 .headline .ln {
   display: block;
   position: relative;
 }
+/* "TRANSMISSION" is much wider than the live lines: size it to the column */
+.headline[data-phase="lost"] .ln { font-size: min(1em, 17.5cqi); }
+.headline[data-phase="live"] .ln:nth-child(3) > span:not(.glitch-layer) { color: oklch(0.70 0.20 32); }
 .headline .ln .glitch-layer {
   position: absolute;
   inset: 0;
@@ -113,6 +123,7 @@ body {
   .t30-enroll-field { animation: none; opacity: 1; }
   .t30-snow { display: none; }
   .t30-grain { animation: none; }
+  .t30-home-dot, .t30-minnav-dot { animation: none !important; }
 }
 
 @keyframes redRipple {
@@ -354,32 +365,106 @@ body.modal-open main {
   border-color: rgba(233,231,224,0.28);
 }
 
-/* ===== TRANSIT BUTTON ===== */
-.t30-transit-form {
-  display: flex;
-  border: 1px solid rgba(233,231,224,0.18);
-  transition: border-color 0.34s ease;
+/* ===== HOME (console layout) ===== */
+.t30-home {
+  position: relative; z-index: 10; min-height: 100vh; padding-top: 58px;
+  display: flex; flex-wrap: wrap; color: #ece8df;
+  container: t30-home / inline-size;
 }
-.t30-transit-form:hover { border-color: rgba(233,231,224,0.45); }
-.t30-transit-btn {
-  width: 100%; background: #e9e7e0; color: #07070a;
-  border: none; font-family: 'Space Mono', ui-monospace, monospace;
-  font-weight: 700; font-size: 12px; letter-spacing: 0.16em;
-  text-transform: uppercase; padding: 15px 22px; cursor: none;
-  position: relative; overflow: hidden;
-  transition: color 0.34s cubic-bezier(0.4, 0, 0.2, 1);
+.t30-home-hero {
+  flex: 999 1 640px; min-width: 0; padding: 56px 40px 56px 64px;
+  display: flex; flex-direction: column; justify-content: center;
+  container-type: inline-size;
 }
-.t30-transit-btn::before {
-  content: ""; position: absolute; inset: 0;
-  background: #07070a;
-  transform: translateX(-101%);
-  transition: transform 0.38s cubic-bezier(0.7, 0, 0.3, 1);
+.t30-home-label {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase; color: #9aa4b5;
 }
-.t30-transit-form:hover .t30-transit-btn::before,
-.t30-transit-btn:hover::before { transform: translateX(0); }
-.t30-transit-form:hover .t30-transit-btn,
-.t30-transit-btn:hover { color: #e9e7e0; }
-.t30-transit-btn > span { position: relative; z-index: 1; }
+.t30-home-dot {
+  width: 8px; height: 8px; flex: none; border-radius: 50%;
+  background: oklch(0.70 0.20 32); animation: pulse 1.8s ease-in-out infinite;
+}
+.t30-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; margin-top: 40px; }
+.t30-cta {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 56px; padding: 0 44px; border: 1.5px solid #ece8df;
+  background: #ece8df; color: #1f2837; text-decoration: none; text-align: center; cursor: none;
+  font-family: var(--font-mono); font-weight: 700; font-size: 16px;
+  letter-spacing: 0.22em; text-transform: uppercase;
+}
+.t30-cta:hover { background: transparent; color: #ece8df; }
+.t30-cta:focus-visible, .t30-rail-open:focus-visible { outline: 2px solid #ece8df; outline-offset: 4px; }
+.t30-cta-note { font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; color: #9aa4b5; overflow-wrap: anywhere; }
+.t30-rail {
+  flex: 1 1 360px; max-width: 440px; min-width: 300px; padding: 56px 40px;
+  display: flex; flex-direction: column; justify-content: center;
+  border-left: 1px solid rgba(255,255,255,0.09); background: rgba(10,14,22,0.35);
+}
+.t30-rail ul { list-style: none; }
+.t30-rail-head {
+  font-size: 14px; font-weight: 400; letter-spacing: 0.26em; color: #9aa4b5;
+  padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.18);
+}
+.t30-rail-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 20px 0; border-bottom: 1px solid rgba(255,255,255,0.09);
+  font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #8f9ab0; text-decoration: none;
+}
+.t30-rail-open { color: #ece8df; cursor: none; }
+.t30-rail-open .t30-rail-state { font-weight: 700; }
+.t30-rail-open:hover .t30-rail-name { color: #f4f1ea; }
+.t30-rail-name { display: flex; align-items: center; gap: 14px; }
+.t30-rail-square { width: 10px; height: 10px; flex: none; border: 1px solid currentColor; }
+.t30-rail-open .t30-rail-square { background: currentColor; }
+.t30-rail-domain { margin-top: 32px; overflow-wrap: anywhere; font-size: 14px; letter-spacing: 0.3em; text-transform: uppercase; color: #8f9ab0; }
+
+/* 640px hero + 360px rail no longer fit side by side: the rail stacks */
+@container t30-home (max-width: 999.98px) {
+  .t30-rail {
+    flex-basis: 100%; max-width: none;
+    border-left: none; border-top: 1px solid rgba(255,255,255,0.09);
+  }
+}
+@media (max-width: 600px) {
+  .t30-home-hero { padding: 48px 24px; }
+  .t30-home-label, .t30-cta-note { letter-spacing: 0.14em; }
+  .t30-rail { padding: 40px 24px; }
+  .t30-cta { width: 100%; padding: 0 16px; letter-spacing: 0.14em; }
+  .t30-rail-head, .t30-rail-domain { letter-spacing: 0.14em; }
+}
+
+/* home nav: absolute so it scrolls away, because content would show through a transparent fixed bar */
+.t30-minnav {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 55; min-height: 58px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 40px; border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+.t30-minnav-brand, .t30-minnav-signin, .t30-minnav .t30-nav-prof {
+  color: #ece8df; font-family: var(--font-mono); font-weight: 700; font-size: 15px;
+  text-transform: uppercase; text-decoration: none; cursor: none;
+}
+.t30-minnav-brand { display: flex; align-items: center; gap: 8px; letter-spacing: 0.16em; color: #f4f1ea; }
+.t30-minnav-dot {
+  width: 7px; height: 7px; flex: none; border-radius: 50%;
+  background: #e5594f; animation: pulse 1.8s ease-in-out infinite;
+}
+.t30-minnav-signin { padding: 11px 18px; border: 1px solid #c3cad6; letter-spacing: 0.14em; }
+.t30-minnav .t30-nav-prof { width: 40px; height: 40px; border-color: #c3cad6; }
+.t30-minnav .t30-nav-prof:hover, .t30-minnav-signin:hover { color: #f4f1ea; border-color: #f4f1ea; }
+.t30-minnav-brand:focus-visible, .t30-minnav-signin:focus-visible, .t30-minnav .t30-nav-prof:focus-visible {
+  outline: 2px solid #ece8df; outline-offset: 4px;
+}
+@media (max-width: 600px) {
+  .t30-minnav { padding: 0 20px; }
+}
+/* its menu follows the 14px floor and 4.5:1 contrast */
+.t30-nav-drop.t30-nav-drop-min { position: absolute; width: 280px; top: 64px; }
+.t30-nav-drop-min .t30-dd-head, .t30-nav-drop.t30-nav-drop-min a,
+.t30-nav-drop.t30-nav-drop-min button, .t30-nav-drop.t30-nav-drop-min span { font-size: 14px; }
+.t30-nav-drop.t30-nav-drop-min a, .t30-nav-drop.t30-nav-drop-min button { color: #ece8df; }
+.t30-nav-drop.t30-nav-drop-min span { opacity: 1; }
+.t30-nav-drop-min .t30-dd-head, .t30-nav-drop.t30-nav-drop-min .t30-dd-lock { color: #8f9ab0 !important; }
 
 /* ===== PROFILE PAGE ===== */
 .t30-wrap {
@@ -534,17 +619,8 @@ body.modal-open main {
 
 /* ===== MOBILE (homepage) ===== */
 @media (max-width: 767px) {
-  /* "LOST IN" span: inline 198px overflows any phone — scale to viewport */
-  .headline-l1 {
-    font-size: clamp(2.2rem, 22vw, 5rem) !important;
-    height: auto !important;
-  }
-
   /* Top label: long nowrap string clips off narrow screens — hide */
   .t30-label-top { display: none; }
-
-  /* Watching counter: hides at bottom-right to avoid overlap with bottom label */
-  .t30-watching { display: none; }
 
   /* Nav tab padding: tighter on mobile so TECH30 + first tab are visible */
   .t30-nav-tab { padding: 8px 9px; font-size: 10px; }
