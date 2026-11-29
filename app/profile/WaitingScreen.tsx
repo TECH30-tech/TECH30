@@ -7,7 +7,6 @@ export function WaitingScreen() {
         alignItems: "center",
         justifyContent: "center",
         padding: "120px 40px 80px",
-        background: "#07070a",
         color: "#e9e7e0",
         fontFamily: "var(--font-space-mono), ui-monospace, monospace",
       }}

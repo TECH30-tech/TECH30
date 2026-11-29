@@ -327,13 +327,6 @@ export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
 
   return (
     <>
-      {/* grid */}
-      <div style={{
-        position: "fixed", inset: 0, pointerEvents: "none", zIndex: 0,
-        backgroundImage: "linear-gradient(to right, rgba(233,231,224,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(233,231,224,0.03) 1px, transparent 1px)",
-        backgroundSize: "64px 64px",
-      }} />
-
       {/* bottom corners only */}
       {(["bl", "br"] as const).map((pos) => (
         <div key={pos} style={{

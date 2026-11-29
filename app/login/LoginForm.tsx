@@ -32,7 +32,6 @@ export default function LoginForm() {
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
-        background: "#0a0a0a",
         color: "#e9e7e0",
         fontFamily: "'Space Mono', ui-monospace, monospace",
       }}

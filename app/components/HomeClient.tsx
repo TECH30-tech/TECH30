@@ -5,7 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useBootReveal } from "../hooks/useBootReveal";
 import { useHeroGlitch } from "../hooks/useHeroGlitch";
-import { BackgroundLayers } from "./BackgroundLayers";
+import { BootLayers } from "./BootLayers";
 import { ChannelsRail } from "./ChannelsRail";
 import { Headline } from "./Headline";
 import { GateForm } from "./GateForm";
@@ -50,7 +50,7 @@ export function HomeClient() {
 
   return (
     <>
-      <BackgroundLayers coverRef={coverRef} scanRef={scanRef} />
+      <BootLayers coverRef={coverRef} scanRef={scanRef} />
 
       <main className="t30-home">
         <section className="t30-home-hero">

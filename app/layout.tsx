@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Anton, Space_Mono } from "next/font/google";
 import "./globals.css";
 import Cursor from "@/components/Cursor";
+import { BackgroundLayers } from "./components/BackgroundLayers";
 
 // Nonce-based CSP requires dynamic rendering so every request gets a fresh nonce.
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${anton.variable} ${spaceMono.variable} h-full`}>
       <body className="min-h-full">
+        <BackgroundLayers />
         {children}
         <Cursor />
       </body>

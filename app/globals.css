@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-bg: #07070a;
+  --color-bg: var(--bg);
   --color-fg: #e9e7e0;
   --color-warm: oklch(0.70 0.20 32);
   --color-cool: oklch(0.78 0.15 220);
@@ -17,8 +17,25 @@
 
 html, body { height: 100%; }
 
+/* the one page ground; BackgroundLayers draws the grid */
+:root {
+  --bg: #1b2332;
+  --grid-line: rgba(255,255,255,0.03);
+  --grid-size: 64px;
+}
+
+html, body { background: var(--bg); }
+
+.t30-ground {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+}
+
 body {
-  background: #07070a;
+  isolation: isolate; /* keeps the z-index -1 ground above the body colour */
   color: #e9e7e0;
   font-family: var(--font-space-mono), "Space Mono", ui-monospace, monospace;
   overflow-x: hidden;
