@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { MemberStatus, type Profile } from "@prisma/client";
+import type { RecentAward } from "./page";
 
 type AdminProfile = Pick<Profile, "id" | "name" | "email" | "memberId" | "status" | "isAdmin" | "isOwner"> & {
   createdAt: string;
@@ -11,6 +13,7 @@ interface Props {
   profiles: AdminProfile[];
   currentUserId: string;
   isOwner: boolean;
+  recentAwards: RecentAward[];
 }
 
 type Tab = MemberStatus;
@@ -36,12 +39,17 @@ const BUTTONS: Record<Tab, { label: string; target: MemberStatus }[]> = {
   ],
 };
 
-export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
+export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: Props) {
+  const router = useRouter();
   const [rows, setRows] = useState<AdminProfile[]>(profiles);
   const [tab, setTab] = useState<Tab>(MemberStatus.pending);
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [awardTarget, setAwardTarget] = useState<AdminProfile | null>(null);
+  const [points, setPoints] = useState<string>("");
+  const [reason, setReason] = useState<string>("");
+  const [awarding, setAwarding] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -145,6 +153,69 @@ export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
 
   function canChangeStatus(row: AdminProfile) {
     return row.id !== currentUserId && !row.isOwner;
+  }
+
+  function canAwardPoints(row: AdminProfile) {
+    return (
+      (row.status === MemberStatus.member || row.status === MemberStatus.probationary) &&
+      row.id !== currentUserId
+    );
+  }
+
+  function openAwardDialog(row: AdminProfile) {
+    setAwardTarget(row);
+    setPoints("10");
+    setReason("");
+    setFeedback(null);
+  }
+
+  function closeAwardDialog() {
+    setAwardTarget(null);
+    setPoints("");
+    setReason("");
+  }
+
+  async function submitAward() {
+    if (!awardTarget) return;
+
+    const parsedPoints = Number(points);
+    if (!Number.isFinite(parsedPoints) || parsedPoints === 0) {
+      setFeedback({ type: "err", text: "Enter a non-zero number of points." });
+      return;
+    }
+    if (parsedPoints < -100 || parsedPoints > 100) {
+      setFeedback({ type: "err", text: "Points must be between -100 and +100." });
+      return;
+    }
+    if (reason.trim().length === 0 || reason.trim().length > 120) {
+      setFeedback({ type: "err", text: "Reason is required (max 120 characters)." });
+      return;
+    }
+
+    setAwarding(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/admin/members/${awardTarget.id}/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ points: parsedPoints, reason: reason.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error?.message ?? "Award failed");
+      }
+      setFeedback({ type: "ok", text: `Awarded ${parsedPoints > 0 ? "+" : ""}${parsedPoints} to ${awardTarget.name || "member"}.` });
+      closeAwardDialog();
+      router.refresh();
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Award failed. Please retry.",
+      });
+    } finally {
+      setAwarding(false);
+    }
   }
 
   return (
@@ -353,11 +424,257 @@ export function AdminClient({ profiles, currentUserId, isOwner }: Props) {
                     {r.isAdmin ? "Revoke admin" : "Make admin"}
                   </button>
                 )}
+                {canAwardPoints(r) && (
+                  <button
+                    disabled={busyId === r.id}
+                    onClick={() => openAwardDialog(r)}
+                    style={{
+                      background: "transparent",
+                      color: "#7ec8e3",
+                      border: "1px solid rgba(126,200,227,0.35)",
+                      fontFamily: "var(--font-space-mono), ui-monospace, monospace",
+                      fontSize: 10,
+                      letterSpacing: "0.12em",
+                      textTransform: "uppercase",
+                      padding: "10px 14px",
+                      cursor: "none",
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Award points
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
+
+        <section style={{ marginTop: 64 }}>
+          <h2
+            style={{
+              fontSize: 12,
+              letterSpacing: "0.2em",
+              opacity: 0.4,
+              marginBottom: 18,
+              borderBottom: "1px solid rgba(233,231,224,0.1)",
+              paddingBottom: 10,
+              textTransform: "uppercase",
+            }}
+          >
+            Recent awards <span style={{ opacity: 0.6 }}>({recentAwards.length})</span>
+          </h2>
+
+          {recentAwards.length === 0 ? (
+            <div style={{ opacity: 0.35, fontSize: 12, letterSpacing: "0.1em", padding: "24px 0" }}>
+              No points awarded yet.
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {recentAwards.map((a) => (
+                <div
+                  key={a.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: "12px 14px",
+                    border: "1px solid rgba(233,231,224,0.08)",
+                    fontSize: 11,
+                  }}
+                >
+                  <span
+                    style={{
+                      fontFamily: "var(--font-anton), Anton, sans-serif",
+                      fontSize: 16,
+                      color: a.points >= 0 ? "#e9e7e0" : "oklch(0.70 0.20 32)",
+                      minWidth: 44,
+                    }}
+                  >
+                    {a.points > 0 ? "+" : ""}
+                    {a.points}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, letterSpacing: "0.04em" }}>
+                      {a.targetName || "Unnamed"}
+                    </div>
+                    <div style={{ opacity: 0.5, marginTop: 2 }}>{a.reason}</div>
+                  </div>
+                  <div style={{ opacity: 0.4, textAlign: "right" }}>
+                    <div>by {a.awardedByName || "Admin"}</div>
+                    <div>{new Date(a.createdAt).toLocaleDateString()}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
+
+      {awardTarget && (
+        <div
+          onClick={closeAwardDialog}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.75)",
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              background: "#0a0a0a",
+              border: "1px solid rgba(233,231,224,0.18)",
+              padding: "28px",
+            }}
+          >
+            <h2
+              style={{
+                fontFamily: "var(--font-anton), Anton, sans-serif",
+                fontSize: 28,
+                textTransform: "uppercase",
+                marginBottom: 4,
+              }}
+            >
+              Award points
+            </h2>
+            <p style={{ opacity: 0.5, fontSize: 12, marginBottom: 22 }}>
+              {awardTarget.name || "Unnamed"} {awardTarget.memberId ? `· ${awardTarget.memberId}` : ""}
+            </p>
+
+            <div style={{ marginBottom: 18 }}>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 10,
+                  letterSpacing: "0.12em",
+                  opacity: 0.5,
+                  marginBottom: 8,
+                  textTransform: "uppercase",
+                }}
+              >
+                Points (-100 to +100)
+              </label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                {[5, 10, 25, -5].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setPoints(String(preset))}
+                    style={{
+                      background: Number(points) === preset ? "#e9e7e0" : "transparent",
+                      color: Number(points) === preset ? "#07070a" : "inherit",
+                      border: "1px solid rgba(233,231,224,0.25)",
+                      fontFamily: "inherit",
+                      fontSize: 11,
+                      padding: "8px 12px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {preset > 0 ? "+" : ""}
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+                placeholder="custom"
+                style={{
+                  width: "100%",
+                  background: "rgba(233,231,224,0.05)",
+                  border: "1px solid rgba(233,231,224,0.15)",
+                  color: "inherit",
+                  padding: "10px 12px",
+                  fontFamily: "inherit",
+                  fontSize: 13,
+                  outline: "none",
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: 22 }}>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 10,
+                  letterSpacing: "0.12em",
+                  opacity: 0.5,
+                  marginBottom: 8,
+                  textTransform: "uppercase",
+                }}
+              >
+                Reason
+              </label>
+              <input
+                type="text"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="what the points are for"
+                maxLength={120}
+                style={{
+                  width: "100%",
+                  background: "rgba(233,231,224,0.05)",
+                  border: "1px solid rgba(233,231,224,0.15)",
+                  color: "inherit",
+                  padding: "10px 12px",
+                  fontFamily: "inherit",
+                  fontSize: 13,
+                  outline: "none",
+                }}
+              />
+            </div>
+
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                onClick={closeAwardDialog}
+                disabled={awarding}
+                style={{
+                  background: "transparent",
+                  border: "1px solid rgba(233,231,224,0.25)",
+                  color: "inherit",
+                  fontFamily: "inherit",
+                  fontSize: 10,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  padding: "10px 14px",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={submitAward}
+                disabled={awarding}
+                style={{
+                  background: "#7ec8e3",
+                  border: "1px solid #7ec8e3",
+                  color: "#07070a",
+                  fontFamily: "inherit",
+                  fontSize: 10,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  fontWeight: 700,
+                  padding: "10px 14px",
+                  cursor: "pointer",
+                }}
+              >
+                {awarding ? "Saving..." : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

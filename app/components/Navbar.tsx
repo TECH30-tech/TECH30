@@ -162,6 +162,7 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
 
   const isProfile = pathname === "/profile";
   const isMembers = pathname === "/members";
+  const isLeaderboard = pathname === "/leaderboard";
 
   return (
     <>
@@ -208,14 +209,12 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
           >
             Members
           </Link>
-          <button
-            className="t30-nav-tab t30-locked"
-            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+          <Link
+            className={`t30-nav-tab${isLeaderboard ? " t30-active" : ""}`}
+            href="/leaderboard"
           >
-            Global L.<span className="t30-lock" />
-            <span className="t30-tip">ACCESS LOCKED</span>
-          </button>
+            Global L.
+          </Link>
           <button
             className="t30-nav-tab t30-locked"
             onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
