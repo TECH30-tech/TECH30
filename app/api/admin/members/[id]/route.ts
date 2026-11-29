@@ -1,7 +1,9 @@
-import { defineRoute, validate, badRequest } from '@/lib/http';
+import { defineRoute, validate, badRequest, forbidden } from '@/lib/http';
 import { requireAdmin, canChangeStatus } from '@/lib/guards';
 import { statusChangeSchema } from '@/lib/validations/admin';
 import { prisma } from '@/lib/prisma';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { logger } from '@/lib/logger';
 import { z } from 'zod';
 
 interface AdminMemberParams {
@@ -45,6 +47,46 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
     });
 
     return updated;
+  },
+  {
+    auth: true,
+    paramsSchema,
+    rateLimit: { rpm: 30, burst: 10 },
+  }
+);
+
+export const DELETE = defineRoute<unknown, AdminMemberParams>(
+  async ({ params, user, requestId }) => {
+    await requireAdmin(user?.id);
+
+    const target = await prisma.profile.findUnique({
+      where: { id: params.id },
+      select: { id: true, status: true, isOwner: true },
+    });
+
+    if (!target) {
+      badRequest('User not found');
+    }
+
+    if (target.isOwner || target.id === user!.id) {
+      forbidden('This user cannot be deleted');
+    }
+
+    if (target.status !== 'pending') {
+      badRequest('Only pending users can be deleted');
+    }
+
+    await prisma.profile.delete({ where: { id: params.id } });
+
+    const adminClient = createAdminSupabaseClient();
+    if (adminClient) {
+      const { error } = await adminClient.auth.admin.deleteUser(params.id);
+      if (error) {
+        logger.warn('auth_user_delete_failed', { requestId, userId: params.id, message: error.message });
+      }
+    }
+
+    return { deleted: true };
   },
   {
     auth: true,

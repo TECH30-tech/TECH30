@@ -50,6 +50,9 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
   const [points, setPoints] = useState<string>("");
   const [reason, setReason] = useState<string>("");
   const [awarding, setAwarding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminProfile | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<string>("");
+  const [deleting, setDeleting] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -162,6 +165,10 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
     );
   }
 
+  function canDelete(row: AdminProfile) {
+    return row.status === MemberStatus.pending && row.id !== currentUserId && !row.isOwner;
+  }
+
   function openAwardDialog(row: AdminProfile) {
     setAwardTarget(row);
     setPoints("10");
@@ -173,6 +180,48 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
     setAwardTarget(null);
     setPoints("");
     setReason("");
+  }
+
+  function openDeleteDialog(row: AdminProfile) {
+    setDeleteTarget(row);
+    setDeleteConfirm("");
+    setFeedback(null);
+  }
+
+  function closeDeleteDialog() {
+    setDeleteTarget(null);
+    setDeleteConfirm("");
+  }
+
+  async function submitDelete() {
+    if (!deleteTarget) return;
+    if (deleteConfirm.trim().toLowerCase() !== "delete") {
+      setFeedback({ type: "err", text: 'Type "delete" to confirm.' });
+      return;
+    }
+
+    setDeleting(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`/api/admin/members/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error?.message ?? "Delete failed");
+      }
+      setRows((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+      setFeedback({ type: "ok", text: `${deleteTarget.name || "User"} deleted.` });
+      closeDeleteDialog();
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Delete failed. Please retry.",
+      });
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function submitAward() {
@@ -445,6 +494,27 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
                     Award points
                   </button>
                 )}
+                {canDelete(r) && (
+                  <button
+                    disabled={busyId === r.id}
+                    onClick={() => openDeleteDialog(r)}
+                    style={{
+                      background: "transparent",
+                      color: "oklch(0.70 0.20 32)",
+                      border: "1px solid rgba(233,231,224,0.25)",
+                      fontFamily: "var(--font-space-mono), ui-monospace, monospace",
+                      fontSize: 10,
+                      letterSpacing: "0.12em",
+                      textTransform: "uppercase",
+                      padding: "10px 14px",
+                      cursor: "none",
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -670,6 +740,110 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
                 }}
               >
                 {awarding ? "Saving..." : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </div>
+)}
+
+      {deleteTarget && (
+        <div
+          onClick={closeDeleteDialog}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.75)",
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              background: "#0a0a0a",
+              border: "1px solid rgba(233,231,224,0.18)",
+              padding: "28px",
+            }}
+          >
+            <h2
+              style={{
+                fontFamily: "var(--font-anton), Anton, sans-serif",
+                fontSize: 28,
+                textTransform: "uppercase",
+                marginBottom: 4,
+                color: "oklch(0.70 0.20 32)",
+              }}
+            >
+              Delete user
+            </h2>
+            <p style={{ opacity: 0.5, fontSize: 12, marginBottom: 22 }}>
+              {deleteTarget.name || "Unnamed"} {deleteTarget.memberId ? `· ${deleteTarget.memberId}` : ""}
+            </p>
+            <p style={{ fontSize: 11, lineHeight: 1.6, marginBottom: 18 }}>
+              This permanently removes the profile, points history, tickets and all related data.
+              Type <strong>delete</strong> below to confirm.
+            </p>
+
+            <input
+              type="text"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              placeholder="delete"
+              style={{
+                width: "100%",
+                background: "rgba(233,231,224,0.05)",
+                border: "1px solid rgba(233,231,224,0.15)",
+                color: "inherit",
+                padding: "10px 12px",
+                fontFamily: "inherit",
+                fontSize: 13,
+                outline: "none",
+                marginBottom: 22,
+              }}
+            />
+
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                onClick={closeDeleteDialog}
+                disabled={deleting}
+                style={{
+                  background: "transparent",
+                  border: "1px solid rgba(233,231,224,0.25)",
+                  color: "inherit",
+                  fontFamily: "inherit",
+                  fontSize: 10,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  padding: "10px 14px",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={submitDelete}
+                disabled={deleting}
+                style={{
+                  background: "oklch(0.70 0.20 32)",
+                  border: "1px solid oklch(0.70 0.20 32)",
+                  color: "#07070a",
+                  fontFamily: "inherit",
+                  fontSize: 10,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  fontWeight: 700,
+                  padding: "10px 14px",
+                  cursor: "pointer",
+                }}
+              >
+                {deleting ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
