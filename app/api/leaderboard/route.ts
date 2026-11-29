@@ -2,7 +2,7 @@ import { MemberStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { defineRoute, validate, badRequest } from '@/lib/http';
 import { rankWithTies } from '@/lib/points';
-import { getLeaderboardRows, type LeaderboardPeriod } from '@/lib/points-queries';
+import { getLeaderboardEntries, type LeaderboardPeriod } from '@/lib/points-queries';
 import { z } from 'zod';
 
 interface LeaderboardRow {
@@ -66,23 +66,9 @@ export const GET = defineRoute(async ({ request }) => {
 
     rows = rankWithTies(unsorted);
   } else {
-    const pointsRows = await getLeaderboardRows(period as LeaderboardPeriod, 50);
-    if (pointsRows.length > 0) {
-      const profiles = await prisma.profile.findMany({
-        where: {
-          id: { in: pointsRows.map((r) => r.userId) },
-          status: { in: [MemberStatus.member, MemberStatus.probationary] },
-        },
-        select: profileSelect,
-      });
-      const byId = new Map(profiles.map((p) => [p.id, p]));
-
-      const unsorted = pointsRows
-        .map((r) => rowFromProfile(byId.get(r.userId)!, r.points))
-        .filter((r): r is LeaderboardRow => r !== null);
-
-      rows = rankWithTies(unsorted);
-    }
+    const entries = await getLeaderboardEntries(period as LeaderboardPeriod, 50);
+    const unsorted = entries.map((e) => rowFromEntry(e)).filter((r): r is LeaderboardRow => r !== null);
+    rows = rankWithTies(unsorted);
   }
 
   return rows;
@@ -99,5 +85,27 @@ function rowFromProfile(profile: ProfileSelect | undefined, points: number): Lea
     status: profile.status,
     points,
     rank: 0, // filled by rankWithTies
+  };
+}
+
+function rowFromEntry(entry: {
+  userId: string;
+  memberId: string | null;
+  name: string | null;
+  avatarUrl: string | null;
+  branch: string | null;
+  year: number | null;
+  status: MemberStatus;
+  points: number;
+}): LeaderboardRow | null {
+  return {
+    member_id: entry.memberId,
+    name: entry.name,
+    avatar_url: entry.avatarUrl,
+    branch: entry.branch,
+    year: entry.year,
+    status: entry.status,
+    points: entry.points,
+    rank: 0,
   };
 }

@@ -4,6 +4,7 @@ import { statusChangeSchema } from '@/lib/validations/admin';
 import { prisma } from '@/lib/prisma';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { logger } from '@/lib/logger';
+import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
 interface AdminMemberParams {
@@ -45,6 +46,9 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
         status: true,
       },
     });
+
+    revalidateTag('members', { expire: 0 });
+    revalidateTag('leaderboard', { expire: 0 });
 
     return {
       id: updated.id,
