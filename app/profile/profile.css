@@ -1,0 +1,50 @@
+/* /profile only. Every class is prefixed profile- so no other route is affected. */
+.profile-page {
+  --profile-max: 1320px;
+  position: relative; z-index: 10; min-height: 100vh;
+  padding: 114px 0 88px; /* 56px below the 58px nav */
+}
+.profile-container {
+  box-sizing: border-box; width: 100%; max-width: var(--profile-max, 1320px);
+  margin-inline: auto; padding-inline: clamp(24px, 4vw, 64px);
+  display: flex; flex-direction: column; gap: 56px;
+}
+.profile-header {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px 64px;
+}
+.profile-head.t30-ro-head { font-size: clamp(72px, 9.6vw, 136px); line-height: 0.92; margin: 14px 0 0; }
+.profile-accent { color: #e5594f; }
+.profile-sub.t30-ro-sub { max-width: 420px; }
+.profile-content {
+  display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 640px);
+  justify-content: space-between; align-items: start; gap: 56px 72px;
+}
+.profile-card-col { min-width: 0; }
+.profile-details { min-width: 0; display: flex; flex-direction: column; gap: 40px; }
+.profile-details .t30-ro-list { margin: 0; }
+.profile-details .t30-ro-row { gap: 16px; }
+.profile-details .t30-ro-row .t30-v { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+
+/* badge colours */
+.profile-card.t30-card { background: #121826; max-width: 100%; }
+.profile-card.t30-card:not(.t30-card-alive) { border-color: rgba(255,255,255,0.16); }
+.profile-card.t30-card::before, .profile-card.t30-card::after { width: 18px; height: 18px; opacity: 1; }
+.profile-card.t30-card::before { border-top: 2px solid #ece8df; border-left: 2px solid #ece8df; }
+.profile-card.t30-card::after { border-bottom: 2px solid #ece8df; border-right: 2px solid #ece8df; }
+.profile-card .t30-c-div { background: rgba(255,255,255,0.12); }
+.profile-card :is(.t30-c-brand, .t30-c-name, .t30-c-handle, .t30-c-meta b, .t30-c-field .t30-v) { color: #f4f1ea; }
+.profile-card :is(.t30-c-status, .t30-c-meta, .t30-c-field .t30-k, .t30-c-foot) { color: #9aa4b5; }
+.profile-card .t30-d { background: #e5594f; }
+.profile-card .t30-sigil i { background: #232d3f; }
+.profile-card .t30-sigil i.t30-on { background: #ece8df; opacity: 1; }
+
+/* one column: header, card, details, form */
+@media (max-width: 1119.98px) {
+  .profile-header { flex-direction: column; align-items: flex-start; }
+  .profile-content { grid-template-columns: minmax(0, 600px); justify-content: start; }
+}
+@media (max-width: 600px) {
+  /* top padding clears the nav when its links wrap */
+  .profile-page { padding: 160px 0 64px; }
+  .profile-container { gap: 40px; }
+}

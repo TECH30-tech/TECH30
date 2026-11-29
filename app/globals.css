@@ -140,7 +140,7 @@ body {
   .t30-enroll-field { animation: none; opacity: 1; }
   .t30-snow { display: none; }
   .t30-grain { animation: none; }
-  .t30-home-dot, .t30-minnav-dot { animation: none !important; }
+  .t30-home-dot, .t30-nav-brandsig { animation: none !important; }
 }
 
 @keyframes redRipple {
@@ -153,34 +153,35 @@ body {
   50%       { opacity: 0.25; transform: scale(0.7); }
 }
 
-/* ===== NAV ===== */
+/* ===== NAV (every route; styled only here) ===== */
 .t30-nav {
-  position: fixed; top: 0; left: 0; right: 0; height: 56px;
-  z-index: 55; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 18px;
-  border-bottom: 1px solid rgba(233,231,224,0.08);
-  background: rgba(7,7,10,0.74);
-  backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
+  position: absolute; top: 0; left: 0; right: 0; z-index: 55; min-height: 58px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px;
+  padding: 0 32px; border-bottom: 1px solid rgba(255,255,255,0.09);
+  font-family: var(--font-mono); font-size: 13px; line-height: 20px;
+  letter-spacing: 0.16em; text-transform: uppercase; color: #c3cad6;
 }
 .t30-nav-canvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
   z-index: 0; pointer-events: none;
 }
-.t30-nav-tabs {
-  display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none;
+.t30-nav-left {
+  flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px;
   position: relative; z-index: 1;
 }
-.t30-nav-tabs::-webkit-scrollbar { display: none; }
-.t30-nav-tab {
-  display: flex; align-items: center; gap: 7px;
-  font-size: 11px; letter-spacing: 0.17em; text-transform: uppercase;
-  padding: 8px 13px; color: rgba(233,231,224,0.3);
-  white-space: nowrap; text-decoration: none; cursor: none; position: relative;
-  background: none; border: none; font-family: var(--font-mono);
+.t30-nav-tabs { display: contents; }
+.t30-nav-tab, .t30-nav-signin, .t30-nav-prof {
+  font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: none;
+  background: transparent; cursor: none; white-space: nowrap;
 }
-.t30-nav-tab.t30-active { color: #e9e7e0; }
+.t30-nav-tab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 0; color: inherit; border: none; position: relative;
+}
+.t30-nav-tab:hover { color: #f4f1ea; }
+.t30-nav-tab.t30-active { color: #f4f1ea; }
 .t30-nav-tab.t30-active::after {
-  content: ""; position: absolute; left: 13px; right: 13px; bottom: 3px;
+  content: ""; position: absolute; left: 0; right: 0; bottom: 3px;
   height: 1px;
   background: repeating-linear-gradient(
     90deg,
@@ -193,58 +194,63 @@ body {
 @keyframes signal-crawl {
   to { background-position: 9px 0; }
 }
-.t30-nav-tab.t30-brand { font-weight: 700; letter-spacing: 0.12em; }
-.t30-nav-tab.t30-locked { color: rgba(233,231,224,0.2); cursor: none; }
-.t30-lock {
-  width: 7px; height: 6px; border: 1px solid currentColor; border-top: none;
-  margin-top: 3px; position: relative; opacity: 0.8; display: inline-block;
-}
-.t30-lock::before {
-  content: ""; position: absolute; left: 0.5px; top: -4px; width: 4px; height: 4px;
-  border: 1px solid currentColor; border-bottom: none; border-radius: 3px 3px 0 0;
-}
-.t30-nav-tab.t30-locked:hover { color: rgba(233,231,224,0.4); }
+.t30-nav-tab.t30-brand { gap: 8px; font-weight: 700; color: #f4f1ea; }
+.t30-nav-tab.t30-locked, .t30-nav-tab.t30-locked:hover { color: #8f9ab0; }
 .t30-nav-tab.t30-locked:hover .t30-tip { opacity: 1; }
 .t30-tip {
-  position: absolute; top: 48px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
   font-size: 8.5px; letter-spacing: 0.2em; color: rgba(233,231,224,0.55);
   background: #0d0d12; border: 1px solid rgba(233,231,224,0.1);
   padding: 4px 7px; white-space: nowrap; opacity: 0; pointer-events: none;
   transition: opacity 0.2s;
 }
 .t30-nav-brandsig {
-  width: 8px; height: 8px; background: oklch(0.70 0.20 32);
+  width: 7px; height: 7px; background: #e5594f;
   border-radius: 50%; animation: pulse 1.8s ease-in-out infinite; flex: none;
 }
-.t30-nav-right { display: flex; align-items: center; gap: 12px; flex: none; padding-left: 12px; position: relative; z-index: 1; }
+.t30-nav-right { display: flex; flex: none; position: relative; z-index: 1; }
 .t30-nav-prof-wrap { position: relative; }
+.t30-nav-prof, .t30-nav-signin { color: #f4f1ea; font-weight: 700; border: 1px solid #c3cad6; }
 .t30-nav-prof {
-  width: 34px; height: 34px; border: 1px solid rgba(233,231,224,0.2);
+  width: 36px; height: 36px; border-color: #ece8df;
   display: flex; align-items: center; justify-content: center;
-  background: transparent; cursor: none; color: #e9e7e0;
-  font-family: var(--font-mono); font-weight: 700; font-size: 11px; letter-spacing: 0.04em;
+  text-indent: 0.16em; /* balances the trailing letter-spacing */
 }
-.t30-nav-prof:hover { border-color: rgba(233,231,224,0.45); }
+.t30-nav-signin { padding: 7px 16px; } /* 36px tall, like the avatar */
+.t30-nav-prof:hover, .t30-nav-signin:hover { border-color: #f4f1ea; background: rgba(236,232,223,0.12); }
+.t30-nav-tab:focus-visible, .t30-nav-prof:focus-visible, .t30-nav-signin:focus-visible {
+  outline: 2px solid #ece8df; outline-offset: 4px;
+}
+/* phones: brand and account control share the first row, links wrap beneath */
+@media (max-width: 600px) {
+  .t30-nav { padding: 0 20px; row-gap: 0; }
+  .t30-nav-left { display: contents; }
+  .t30-nav-tabs {
+    display: flex; flex-wrap: wrap; column-gap: 20px; order: 1; flex-basis: 100%;
+    padding-bottom: 8px; position: relative; z-index: 1;
+  }
+  .t30-brand, .t30-nav-right { margin: 8px 0; z-index: 1; }
+}
 .t30-nav-drop {
-  position: fixed; top: 62px; right: 14px; width: 218px;
+  position: absolute; top: 64px; right: 14px; width: 280px;
   background: #0c0c11; border: 1px solid rgba(233,231,224,0.12);
   padding: 6px; flex-direction: column; gap: 1px; z-index: 80;
   /* display controlled by GSAP */
 }
 /* Noise burst filter applied to locked tabs on hover */
 .t30-noising { filter: url(#t30-static); }
-.t30-dd-head { font-size: 9px; letter-spacing: 0.24em; color: rgba(233,231,224,0.3); padding: 9px 10px 5px; }
+.t30-dd-head { font-size: 14px; letter-spacing: 0.24em; color: #8f9ab0; padding: 9px 10px 5px; }
 .t30-nav-drop a, .t30-nav-drop button {
   background: transparent; border: none; text-align: left;
-  color: rgba(233,231,224,0.62); font-family: var(--font-mono); font-size: 11px;
+  color: #ece8df; font-family: var(--font-mono); font-size: 14px;
   letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 10px; cursor: none;
   text-decoration: none; display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
 .t30-nav-drop a:hover,
 .t30-nav-drop button:not(.t30-dd-lock):hover { background: rgba(233,231,224,0.05); color: #e9e7e0; }
-.t30-nav-drop span { font-size: 8.5px; letter-spacing: 0.16em; opacity: 0.5; }
+.t30-nav-drop span { font-size: 14px; letter-spacing: 0.16em; }
 .t30-dd-active { color: #e9e7e0 !important; }
-.t30-dd-lock { color: rgba(233,231,224,0.28) !important; cursor: none !important; }
+.t30-dd-lock { color: #8f9ab0 !important; cursor: none !important; }
 
 /* ===== SCRIM + ENROLLMENT MODAL ===== */
 .t30-scrim {
@@ -383,19 +389,22 @@ body.modal-open main {
 }
 
 /* ===== HOME (console layout) ===== */
-.t30-home,
-.t30-minnav,
-.t30-nav-drop-min {
+.t30-home {
   --home-scale: 0.86;
+  --home-hero-shift-x: 40px;
+  --home-hero-shift-y: 32px;
 }
 .t30-home {
-  position: relative; z-index: 10; min-height: 100vh; padding-top: calc(58px * var(--home-scale));
+  position: relative; z-index: 10; min-height: 100vh; padding-top: 58px;
   display: flex; flex-wrap: wrap; color: #ece8df;
   container: t30-home / inline-size;
 }
 .t30-home-hero {
   flex: 999 1 calc(640px * var(--home-scale)); min-width: 0;
   padding: calc(56px * var(--home-scale)) calc(40px * var(--home-scale)) calc(56px * var(--home-scale)) calc(64px * var(--home-scale));
+  /* nudge right and up; padding only, so the headline animation is untouched */
+  padding-left: calc(64px * var(--home-scale) + var(--home-hero-shift-x));
+  padding-bottom: calc(56px * var(--home-scale) + 2 * var(--home-hero-shift-y));
   display: flex; flex-direction: column; justify-content: center;
   container-type: inline-size;
 }
@@ -445,6 +454,7 @@ body.modal-open main {
 
 /* 640px hero + 360px rail no longer fit side by side: the rail stacks */
 @container t30-home (max-width: 999.98px) {
+  .t30-home-hero { --home-hero-shift-x: 0px; --home-hero-shift-y: 0px; }
   .t30-rail {
     flex-basis: 100%; max-width: none;
     border-left: none; border-top: 1px solid rgba(255,255,255,0.09);
@@ -457,44 +467,6 @@ body.modal-open main {
   .t30-cta { width: 100%; padding: 0 calc(16px * var(--home-scale)); letter-spacing: 0.14em; }
   .t30-rail-head, .t30-rail-domain { letter-spacing: 0.14em; }
 }
-
-/* home nav: absolute so it scrolls away, because content would show through a transparent fixed bar */
-.t30-minnav {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 55; min-height: calc(58px * var(--home-scale));
-  display: flex; align-items: center; justify-content: space-between; gap: calc(16px * var(--home-scale));
-  padding: 0 calc(40px * var(--home-scale)); border-bottom: 1px solid rgba(255,255,255,0.09);
-}
-.t30-minnav-brand, .t30-minnav-signin, .t30-minnav .t30-nav-prof {
-  color: #ece8df; font-family: var(--font-mono); font-weight: 700; font-size: calc(15px * var(--home-scale));
-  text-transform: uppercase; text-decoration: none; cursor: none;
-}
-.t30-minnav-brand { display: flex; align-items: center; gap: calc(8px * var(--home-scale)); letter-spacing: 0.16em; color: #f4f1ea; }
-.t30-minnav-dot {
-  width: calc(7px * var(--home-scale)); height: calc(7px * var(--home-scale)); flex: none; border-radius: 50%;
-  background: #e5594f; animation: pulse 1.8s ease-in-out infinite;
-}
-.t30-minnav-signin { padding: calc(11px * var(--home-scale)) calc(18px * var(--home-scale)); border: 1px solid #c3cad6; letter-spacing: 0.14em; }
-.t30-minnav .t30-nav-prof { width: calc(40px * var(--home-scale)); height: calc(40px * var(--home-scale)); border-color: #c3cad6; }
-.t30-minnav .t30-nav-prof:hover, .t30-minnav-signin:hover { color: #f4f1ea; border-color: #f4f1ea; }
-.t30-minnav-brand:focus-visible, .t30-minnav-signin:focus-visible, .t30-minnav .t30-nav-prof:focus-visible {
-  outline: 2px solid #ece8df; outline-offset: calc(4px * var(--home-scale));
-}
-@media (max-width: 600px) {
-  .t30-minnav { padding: 0 calc(20px * var(--home-scale)); }
-}
-/* its menu follows the 14px floor and 4.5:1 contrast */
-.t30-nav-drop.t30-nav-drop-min {
-  position: absolute; width: calc(280px * var(--home-scale)); top: calc(64px * var(--home-scale));
-  right: calc(14px * var(--home-scale)); padding: calc(6px * var(--home-scale)); gap: calc(1px * var(--home-scale));
-}
-.t30-nav-drop-min .t30-dd-head { padding: calc(9px * var(--home-scale)) calc(10px * var(--home-scale)) calc(5px * var(--home-scale)); }
-.t30-nav-drop-min .t30-dd-head, .t30-nav-drop.t30-nav-drop-min a,
-.t30-nav-drop.t30-nav-drop-min button, .t30-nav-drop.t30-nav-drop-min span { font-size: calc(14px * var(--home-scale)); }
-.t30-nav-drop.t30-nav-drop-min a, .t30-nav-drop.t30-nav-drop-min button {
-  color: #ece8df; padding: calc(10px * var(--home-scale)) calc(10px * var(--home-scale)); gap: calc(10px * var(--home-scale));
-}
-.t30-nav-drop.t30-nav-drop-min span { opacity: 1; }
-.t30-nav-drop-min .t30-dd-head, .t30-nav-drop.t30-nav-drop-min .t30-dd-lock { color: #8f9ab0 !important; }
 
 /* ===== TRANSIT BUTTON ===== */
 .t30-transit-btn {
@@ -670,10 +642,6 @@ body.modal-open main {
 @media (max-width: 767px) {
   /* Top label: long nowrap string clips off narrow screens — hide */
   .t30-label-top { display: none; }
-
-  /* Nav tab padding: tighter on mobile so TECH30 + first tab are visible */
-  .t30-nav-tab { padding: 8px 9px; font-size: 10px; }
-  .t30-nav-tab.t30-brand { padding: 8px 13px; font-size: 11px; }
 }
 
 /* ===== SIGIL EDITOR ===== */

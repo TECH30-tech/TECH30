@@ -7,6 +7,7 @@ import { drawCard } from "../lib/canvas";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "../lib/constants";
 import { Navbar } from "../components/Navbar";
 import { SigilEditor } from "./SigilEditor";
+import "./profile.css";
 
 interface Member {
   name: string;
@@ -340,199 +341,212 @@ export default function ProfileClient({ isAdmin }: { isAdmin?: boolean }) {
 
       <Navbar isAdmin={isAdmin} />
 
-      <main className="t30-wrap">
-        {/* membership card */}
-        <div className="t30-card t30-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
-          <span aria-hidden className="t30-card-glow" />
-          <div className="t30-c-top">
-            <div className="t30-c-brand">TECH30</div>
-            <div className="t30-c-status">
-              <span className="t30-d" /> ACTIVE NODE
+      <main className="profile-page">
+        <div className="profile-container">
+          <header className="profile-header t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
+            <div>
+              <div className="t30-ro-kick">// CREDENTIAL ISSUED</div>
+              <div className="t30-ro-head profile-head">YOU&apos;RE ON<br />THE <span className="profile-accent">SIGNAL</span></div>
             </div>
-          </div>
-          <div className="t30-c-div" />
-          <div className="t30-c-id-row">
-            <div className="t30-sigil">
-              {sigilCells.map((on, i) => (
-                <i key={i} className={on ? "t30-on" : ""} />
-              ))}
+            <div className="t30-ro-sub profile-sub">
+              Your node is live. The platform is still being built — most channels remain dark.
+              Keep this credential; it&apos;s how the network will know you first.
             </div>
-            <div className="t30-c-meta">
-              MEMBER CREDENTIAL<br />
-              CLEARANCE <b>LV.01</b><br />
-              SIGNAL <b>VERIFIED</b><br />
-              ISSUE <b>{loaded ? <Val>{dstr || "—"}</Val> : <Skel w="55px" h="9px" />}</b>
-            </div>
-          </div>
-          <div className="t30-c-name" style={{ minHeight: "50px" }}>{loaded ? <Val>{member.name ? member.name.toUpperCase() : "—"}</Val> : <Skel w="160px" h="46px" />}</div>
-          <div className="t30-c-handle">{loaded ? <Val>{idData.handle || `${BRAND_HANDLE_PREFIX}—`}</Val> : <Skel w="140px" h="11px" />}</div>
-          <div className="t30-c-div" />
-          <div className="t30-c-fields">
-            <div className="t30-c-field"><span className="t30-k">BRANCH</span><span className="t30-v">{loaded ? <Val>{member.branch || "—"}</Val> : <Skel w="38px" h="13px" />}</span></div>
-            <div className="t30-c-field"><span className="t30-k">YEAR</span><span className="t30-v">{loaded ? <Val>{member.year || "—"}</Val> : <Skel w="28px" h="13px" />}</span></div>
-            <div className="t30-c-field"><span className="t30-k">ROLE</span><span className="t30-v">{loaded ? <Val>{member.role || "—"}</Val> : <Skel w="52px" h="13px" />}</span></div>
-          </div>
-          <div className="t30-c-div" />
-          <div className="t30-c-fields">
-            <div className="t30-c-field"><span className="t30-k">MEMBER ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="88px" h="13px" />}</span></div>
-            <div className="t30-c-field"><span className="t30-k">COHORT</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="22px" h="13px" />}</span></div>
-          </div>
-          <div className="t30-c-barcode">
-            {barWidths.map((bar, i) => (
-              <i key={i} style={{ width: bar.w, opacity: bar.faint ? 0.35 : 0.8 }} />
-            ))}
-          </div>
-          <div className="t30-c-foot">
-            <span>{BRAND_DOMAIN.toUpperCase()}</span><span>DO NOT DUPLICATE</span>
-          </div>
-        </div>
+          </header>
 
-        {/* readout panel */}
-        <div className="t30-readout t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
-          <div className="t30-ro-kick">// CREDENTIAL ISSUED</div>
-          <div className="t30-ro-head">YOU&apos;RE<br />ON THE<br />SIGNAL</div>
-          <div className="t30-ro-sub">
-            Your node is live. The platform is still being built — most channels remain dark.
-            Keep this credential; it&apos;s how the network will know you first.
-          </div>
-          <div className="t30-ro-list">
-            <div className="t30-ro-row"><span className="t30-k">Status</span><span className="t30-v">{memberStatus ? memberStatus.toUpperCase() : "—"}</span></div>
-            <div className="t30-ro-row"><span className="t30-k">Member ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="90px" h="13px" />}</span></div>
-            <div className="t30-ro-row"><span className="t30-k">Handle</span><span className="t30-v t30-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
-            <div className="t30-ro-row"><span className="t30-k">Cohort</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
-          </div>
-          <div className="t30-edit-section">
-            <div className="t30-ro-kick" style={{ marginTop: 18 }}>// EDIT NODE</div>
-
-            <div className="t30-enroll-field">
-              <input
-                type="text"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="NAME"
-              />
-            </div>
-            <div className="t30-enroll-field">
-              <input
-                type="text"
-                value={form.headline}
-                onChange={(e) => setForm((f) => ({ ...f, headline: e.target.value }))}
-                placeholder="HEADLINE"
-              />
-            </div>
-            <div className="t30-enroll-field">
-              <textarea
-                value={form.bio}
-                onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
-                placeholder="BIO"
-                rows={3}
-              />
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <div className="t30-edit-chip-label">BRANCH</div>
-              <div className="t30-enroll-chips">
-                {BRANCH_OPTS.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    className={`t30-enroll-chip${form.branch === opt ? " t30-sel" : ""}`}
-                    onClick={() => setForm((f) => ({ ...f, branch: f.branch === opt ? "" : opt }))}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <div className="t30-edit-chip-label">YEAR</div>
-              <div className="t30-enroll-chips">
-                {YEAR_OPTS.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    className={`t30-enroll-chip${form.year === opt ? " t30-sel" : ""}`}
-                    onClick={() => setForm((f) => ({ ...f, year: f.year === opt ? "" : opt }))}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div style={{ marginBottom: 14 }}>
-              <div className="t30-edit-chip-label">ROLE</div>
-              <div className="t30-enroll-chips">
-                {ROLE_OPTS.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    className={`t30-enroll-chip${form.role === opt ? " t30-sel" : ""}`}
-                    onClick={() => setForm((f) => ({ ...f, role: f.role === opt ? "" : opt }))}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="t30-edit-links">
-              <div className="t30-edit-chip-label">LINKS</div>
-              {form.links.map((link, i) => (
-                <div key={i} className="t30-edit-link-row">
-                  <input
-                    type="url"
-                    value={link}
-                    onChange={(e) => {
-                      const links = [...form.links];
-                      links[i] = e.target.value;
-                      setForm((f) => ({ ...f, links }));
-                    }}
-                    placeholder="https://"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setForm((f) => ({ ...f, links: f.links.filter((_, idx) => idx !== i) }))}
-                    aria-label="remove link"
-                  >
-                    ×
-                  </button>
+          <div className="profile-content">
+            <div className="profile-card-col">
+              {/* membership card */}
+              <div className="t30-card profile-card t30-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
+                <span aria-hidden className="t30-card-glow" />
+                <div className="t30-c-top">
+                  <div className="t30-c-brand">TECH30</div>
+                  <div className="t30-c-status">
+                    <span className="t30-d" /> ACTIVE NODE
+                  </div>
                 </div>
-              ))}
-              {form.links.length < 3 && (
-                <button
-                  type="button"
-                  className="t30-edit-add"
-                  onClick={() => setForm((f) => ({ ...f, links: [...f.links, ""] }))}
-                >
-                  + ADD LINK
-                </button>
-              )}
+                <div className="t30-c-div" />
+                <div className="t30-c-id-row">
+                  <div className="t30-sigil">
+                    {sigilCells.map((on, i) => (
+                      <i key={i} className={on ? "t30-on" : ""} />
+                    ))}
+                  </div>
+                  <div className="t30-c-meta">
+                    MEMBER CREDENTIAL<br />
+                    CLEARANCE <b>LV.01</b><br />
+                    SIGNAL <b>VERIFIED</b><br />
+                    ISSUE <b>{loaded ? <Val>{dstr || "—"}</Val> : <Skel w="55px" h="9px" />}</b>
+                  </div>
+                </div>
+                <div className="t30-c-name" style={{ minHeight: "50px" }}>{loaded ? <Val>{member.name ? member.name.toUpperCase() : "—"}</Val> : <Skel w="160px" h="46px" />}</div>
+                <div className="t30-c-handle">{loaded ? <Val>{idData.handle || `${BRAND_HANDLE_PREFIX}—`}</Val> : <Skel w="140px" h="11px" />}</div>
+                <div className="t30-c-div" />
+                <div className="t30-c-fields">
+                  <div className="t30-c-field"><span className="t30-k">BRANCH</span><span className="t30-v">{loaded ? <Val>{member.branch || "—"}</Val> : <Skel w="38px" h="13px" />}</span></div>
+                  <div className="t30-c-field"><span className="t30-k">YEAR</span><span className="t30-v">{loaded ? <Val>{member.year || "—"}</Val> : <Skel w="28px" h="13px" />}</span></div>
+                  <div className="t30-c-field"><span className="t30-k">ROLE</span><span className="t30-v">{loaded ? <Val>{member.role || "—"}</Val> : <Skel w="52px" h="13px" />}</span></div>
+                </div>
+                <div className="t30-c-div" />
+                <div className="t30-c-fields">
+                  <div className="t30-c-field"><span className="t30-k">MEMBER ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="88px" h="13px" />}</span></div>
+                  <div className="t30-c-field"><span className="t30-k">COHORT</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="22px" h="13px" />}</span></div>
+                </div>
+                <div className="t30-c-barcode">
+                  {barWidths.map((bar, i) => (
+                    <i key={i} style={{ width: bar.w, opacity: bar.faint ? 0.35 : 0.8 }} />
+                  ))}
+                </div>
+                <div className="t30-c-foot">
+                  <span>{BRAND_DOMAIN.toUpperCase()}</span><span>DO NOT DUPLICATE</span>
+                </div>
+              </div>
             </div>
 
-            <div className={`t30-save-status${saveState === "error" ? " t30-err" : ""}`}>
-              {saveState === "saving" && "SAVING…"}
-              {saveState === "saved" && "SAVED"}
-              {saveState === "error" && (saveError || "SAVE FAILED")}
-            </div>
-          </div>
+            {/* readout panel */}
+            <div className="profile-details t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
+              <div className="t30-ro-list">
+                <div className="t30-ro-row"><span className="t30-k">Status</span><span className="t30-v">{memberStatus ? memberStatus.toUpperCase() : "—"}</span></div>
+                <div className="t30-ro-row"><span className="t30-k">Member ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="90px" h="13px" />}</span></div>
+                <div className="t30-ro-row"><span className="t30-k">Handle</span><span className="t30-v t30-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
+                <div className="t30-ro-row"><span className="t30-k">Cohort</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
+              </div>
+              <div className="t30-edit-section">
+                <div className="t30-ro-kick" style={{ marginTop: 18 }}>// EDIT NODE</div>
 
-          <div className="t30-ro-actions">
-            <button className="t30-btn t30-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
-              <span>{scrambledDl}</span> <span className="t30-x">{dlLabel}</span>
-            </button>
-            <button className="t30-btn" onClick={copyHandle} onMouseEnter={() => setCopyScramKey((k) => k + 1)}>
-              <span>{scrambledCopy}</span> <span className="t30-x">{copyLabel}</span>
-            </button>
-            <button className="t30-btn" onClick={() => setEditorOpen(true)} onMouseEnter={() => setSigilScramKey((k) => k + 1)}>
-              <span>{scrambledSigil}</span> <span className="t30-x">◈</span>
-            </button>
-            <a className="t30-btn" href="/" onMouseEnter={() => setReturnScramKey((k) => k + 1)}>
-              <span>{scrambledReturn}</span> <span className="t30-x">←</span>
-            </a>
-          </div>
-          <div className="t30-ro-note">
-            <span className="t30-lk">GLOBAL L. · HALL OF FAME · COMMUNITY · TECH30 · GAMES</span><br />
-            — channels locked. unlocking in sequence.
+                <div className="t30-enroll-field">
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="NAME"
+                  />
+                </div>
+                <div className="t30-enroll-field">
+                  <input
+                    type="text"
+                    value={form.headline}
+                    onChange={(e) => setForm((f) => ({ ...f, headline: e.target.value }))}
+                    placeholder="HEADLINE"
+                  />
+                </div>
+                <div className="t30-enroll-field">
+                  <textarea
+                    value={form.bio}
+                    onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
+                    placeholder="BIO"
+                    rows={3}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 10 }}>
+                  <div className="t30-edit-chip-label">BRANCH</div>
+                  <div className="t30-enroll-chips">
+                    {BRANCH_OPTS.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        className={`t30-enroll-chip${form.branch === opt ? " t30-sel" : ""}`}
+                        onClick={() => setForm((f) => ({ ...f, branch: f.branch === opt ? "" : opt }))}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <div className="t30-edit-chip-label">YEAR</div>
+                  <div className="t30-enroll-chips">
+                    {YEAR_OPTS.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        className={`t30-enroll-chip${form.year === opt ? " t30-sel" : ""}`}
+                        onClick={() => setForm((f) => ({ ...f, year: f.year === opt ? "" : opt }))}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ marginBottom: 14 }}>
+                  <div className="t30-edit-chip-label">ROLE</div>
+                  <div className="t30-enroll-chips">
+                    {ROLE_OPTS.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        className={`t30-enroll-chip${form.role === opt ? " t30-sel" : ""}`}
+                        onClick={() => setForm((f) => ({ ...f, role: f.role === opt ? "" : opt }))}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="t30-edit-links">
+                  <div className="t30-edit-chip-label">LINKS</div>
+                  {form.links.map((link, i) => (
+                    <div key={i} className="t30-edit-link-row">
+                      <input
+                        type="url"
+                        value={link}
+                        onChange={(e) => {
+                          const links = [...form.links];
+                          links[i] = e.target.value;
+                          setForm((f) => ({ ...f, links }));
+                        }}
+                        placeholder="https://"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, links: f.links.filter((_, idx) => idx !== i) }))}
+                        aria-label="remove link"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  {form.links.length < 3 && (
+                    <button
+                      type="button"
+                      className="t30-edit-add"
+                      onClick={() => setForm((f) => ({ ...f, links: [...f.links, ""] }))}
+                    >
+                      + ADD LINK
+                    </button>
+                  )}
+                </div>
+
+                <div className={`t30-save-status${saveState === "error" ? " t30-err" : ""}`}>
+                  {saveState === "saving" && "SAVING…"}
+                  {saveState === "saved" && "SAVED"}
+                  {saveState === "error" && (saveError || "SAVE FAILED")}
+                </div>
+              </div>
+
+              <div>
+                <div className="t30-ro-actions">
+                  <button className="t30-btn t30-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
+                    <span>{scrambledDl}</span> <span className="t30-x">{dlLabel}</span>
+                  </button>
+                  <button className="t30-btn" onClick={copyHandle} onMouseEnter={() => setCopyScramKey((k) => k + 1)}>
+                    <span>{scrambledCopy}</span> <span className="t30-x">{copyLabel}</span>
+                  </button>
+                  <button className="t30-btn" onClick={() => setEditorOpen(true)} onMouseEnter={() => setSigilScramKey((k) => k + 1)}>
+                    <span>{scrambledSigil}</span> <span className="t30-x">◈</span>
+                  </button>
+                  <a className="t30-btn" href="/" onMouseEnter={() => setReturnScramKey((k) => k + 1)}>
+                    <span>{scrambledReturn}</span> <span className="t30-x">←</span>
+                  </a>
+                </div>
+                <div className="t30-ro-note">
+                  <span className="t30-lk">GLOBAL L. · HALL OF FAME · COMMUNITY · TECH30 · GAMES</span><br />
+                  — channels locked. unlocking in sequence.
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </main>
