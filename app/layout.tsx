@@ -3,6 +3,9 @@ import { Anton, Space_Mono } from "next/font/google";
 import "./globals.css";
 import Cursor from "@/components/Cursor";
 
+// Nonce-based CSP requires dynamic rendering so every request gets a fresh nonce.
+export const dynamic = "force-dynamic";
+
 const anton = Anton({
   weight: "400",
   subsets: ["latin"],
