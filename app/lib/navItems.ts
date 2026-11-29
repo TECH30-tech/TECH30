@@ -7,4 +7,5 @@ export const NAV_ITEMS: { label: string; href?: string }[] = [
   { label: "Community" },
   { label: "Tech30" },
   { label: "Games" },
+  { label: "Apply", href: "/apply" },
 ];

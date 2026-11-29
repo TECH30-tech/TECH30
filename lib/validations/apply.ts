@@ -1,14 +1,12 @@
 import { z } from 'zod';
+import { ANSWER_MAX, ANSWER_MIN, normalizeAnswer } from '@/lib/apply/limits';
 import { repoCheckSchema } from '@/lib/validations/repo-check';
-
-export const ANSWER_MIN = 150;
-export const ANSWER_MAX = 400;
 
 // Characters are code points, as Postgres counts them. Surrounding space is not counted.
 const length = (value: string) => [...value].length;
 const answer = z
   .string()
-  .transform((value) => value.replace(/\r\n/g, '\n').trim())
+  .transform(normalizeAnswer)
   .refine((value) => value.isWellFormed() && !value.includes('\u0000'), 'Remove unsupported characters')
   .refine((value) => length(value) <= ANSWER_MAX, `Use at most ${ANSWER_MAX} characters`);
 
