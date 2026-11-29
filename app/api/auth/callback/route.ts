@@ -3,6 +3,8 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { allocateMemberId } from '@/lib/member-id';
 import { logger } from '@/lib/logger';
+import { getEnv } from '@/lib/env';
+import { rateLimit } from '@/lib/rate-limit';
 
 // Only allow same-origin relative redirects. Reject absolute URLs and
 // protocol-relative / backslash forms that could change the host.
@@ -25,13 +27,41 @@ function oauthErrorCode(error: { message: string }): string {
   return 'auth_callback';
 }
 
+function redirectTo(origin: string, path: string) {
+  const response = NextResponse.redirect(new URL(path, origin));
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  return response;
+}
+
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = new URL(getEnv().NEXT_PUBLIC_APP_URL).origin;
+  const ip = request.headers.get('x-real-ip')?.trim()
+    || request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
+    || 'unknown';
+  const limited = rateLimit(`GET:/api/auth/callback:${ip.slice(0, 64)}`, { rpm: 20, burst: 10 });
+  if (!limited.allowed) {
+    return NextResponse.json(
+      {
+        data: null,
+        error: { code: 'rate_limited', message: 'Too many callback attempts' },
+        request_id: crypto.randomUUID(),
+      },
+      {
+        status: 429,
+        headers: {
+          'Cache-Control': 'no-store',
+          'Retry-After': Math.ceil(limited.resetMs / 1000).toString(),
+        },
+      }
+    );
+  }
   const code = searchParams.get('code');
   const next = safeNext(searchParams.get('next'));
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/login?error=missing_code`);
+    return redirectTo(origin, '/login?error=missing_code');
   }
 
   const supabase = await createServerSupabaseClient();
@@ -39,11 +69,8 @@ export async function GET(request: NextRequest) {
   if (error) {
     logger.warn('oauth_exchange_failed', {
       code: oauthErrorCode(error),
-      message: error.message,
     });
-    return NextResponse.redirect(
-      `${origin}/login?error=${oauthErrorCode(error)}`
-    );
+    return redirectTo(origin, `/login?error=${oauthErrorCode(error)}`);
   }
 
   const {
@@ -51,7 +78,7 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(`${origin}/login?error=no_session`);
+    return redirectTo(origin, '/login?error=no_session');
   }
 
   // Idempotent profile bootstrap. Runs once per new account; subsequent
@@ -59,10 +86,20 @@ export async function GET(request: NextRequest) {
   let profile;
   try {
     const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-    const fullName =
+    const rawName =
       (typeof metadata.full_name === 'string' && metadata.full_name) ||
       (typeof metadata.name === 'string' && metadata.name) ||
       null;
+    const fullName = rawName?.trim().slice(0, 100) || null;
+    const rawAvatar = typeof metadata.avatar_url === 'string' ? metadata.avatar_url : null;
+    let avatarUrl: string | null = null;
+    if (rawAvatar && rawAvatar.length <= 500) {
+      try {
+        if (new URL(rawAvatar).protocol === 'https:') avatarUrl = rawAvatar;
+      } catch {
+        // Ignore malformed provider metadata; the user can still sign in.
+      }
+    }
     profile = await prisma.profile.upsert({
       where: { id: user.id },
       update: {},
@@ -70,8 +107,7 @@ export async function GET(request: NextRequest) {
         id: user.id,
         email: user.email ?? '',
         name: fullName,
-        avatarUrl:
-          typeof metadata.avatar_url === 'string' ? metadata.avatar_url : null,
+        avatarUrl,
         cohort: new Date().getFullYear(),
       },
     });
@@ -81,15 +117,14 @@ export async function GET(request: NextRequest) {
     await allocateMemberId(user.id);
   } catch (err) {
     logger.error('profile_upsert_failed', {
-      userId: user.id,
-      message: err instanceof Error ? err.message : 'unknown',
+      errorName: err instanceof Error ? err.name : 'UnknownError',
     });
-    return NextResponse.redirect(`${origin}/login?error=profile_init`);
+    return redirectTo(origin, '/login?error=profile_init');
   }
 
   const needsOnboarding =
     !profile.name || !profile.branch || !profile.year || !profile.role;
   const destination = needsOnboarding ? '/onboarding' : next;
 
-  return NextResponse.redirect(`${origin}${destination}`);
+  return redirectTo(origin, destination);
 }

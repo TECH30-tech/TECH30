@@ -1,4 +1,4 @@
-import { defineRoute, validate, badRequest } from '@/lib/http';
+import { defineRoute, validate, readJson, badRequest, notFound } from '@/lib/http';
 import { requireOwner } from '@/lib/guards';
 import { adminChangeSchema } from '@/lib/validations/admin';
 import { prisma } from '@/lib/prisma';
@@ -20,7 +20,7 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
       badRequest('You cannot change your own admin status');
     }
 
-    const body = await request.json();
+    const body = await readJson(request, 1024);
     const { isAdmin } = validate(adminChangeSchema, body);
 
     const target = await prisma.profile.findUnique({
@@ -29,7 +29,7 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
     });
 
     if (!target) {
-      badRequest('Member not found');
+      notFound('Member not found');
     }
 
     if (target.isOwner) {
@@ -50,11 +50,20 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
       },
     });
 
-    return updated;
+    return {
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      member_id: updated.memberId,
+      status: updated.status,
+      is_admin: updated.isAdmin,
+      is_owner: updated.isOwner,
+    };
   },
   {
     auth: true,
     paramsSchema,
+    rateLimitKey: '/api/admin/members/:id/admin',
     rateLimit: { rpm: 30, burst: 10 },
   }
 );

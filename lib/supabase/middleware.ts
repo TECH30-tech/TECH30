@@ -32,7 +32,9 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const requiresAuth = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
+  const requiresAuth = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 
   if (requiresAuth && !user) {
     const url = request.nextUrl.clone();

@@ -7,11 +7,11 @@ import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
 
-export type ApiOk<T> = { data: T; error: null; requestId: string };
+export type ApiOk<T> = { data: T; error: null; request_id: string };
 export type ApiErr = {
   data: null;
   error: { code: string; message: string; details?: unknown };
-  requestId: string;
+  request_id: string;
 };
 export type ApiResponse<T> = ApiOk<T> | ApiErr;
 
@@ -28,15 +28,21 @@ interface RouteOptions<P> {
   // false/undef → don't touch the auth layer
   auth?: boolean | 'optional';
   rateLimit?: { rpm: number; burst?: number } | false;
+  rateLimitKey?: string;
   paramsSchema?: z.ZodType<P>;
 }
 
 function rid(): string {
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  return crypto.randomUUID();
 }
 
 function ok<T>(data: T, requestId: string, init: ResponseInit = {}) {
-  return NextResponse.json<ApiOk<T>>({ data, error: null, requestId }, init);
+  const headers = new Headers(init.headers);
+  headers.set('Cache-Control', 'no-store');
+  return NextResponse.json<ApiOk<T>>(
+    { data, error: null, request_id: requestId },
+    { ...init, headers }
+  );
 }
 
 export function fail(
@@ -47,9 +53,57 @@ export function fail(
   details?: unknown
 ) {
   return NextResponse.json<ApiErr>(
-    { data: null, error: { code, message, details }, requestId },
-    { status }
+    { data: null, error: { code, message, details }, request_id: requestId },
+    { status, headers: { 'Cache-Control': 'no-store' } }
   );
+}
+
+/** Read a bounded JSON request body. Call this instead of request.json() on mutations. */
+export async function readJson(request: NextRequest, maxBytes = 16 * 1024) {
+  const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+  if (contentType !== 'application/json') {
+    throw new HttpError('unsupported_media_type', 'Content-Type must be application/json', 415);
+  }
+
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new HttpError('payload_too_large', 'Request body is too large', 413);
+  }
+  if (!request.body) throw new HttpError('bad_request', 'Request body is required', 400);
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new HttpError('payload_too_large', 'Request body is too large', 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
+  } catch {
+    throw new HttpError('bad_request', 'Request body must contain valid JSON', 400);
+  }
+}
+
+function safeIssues(error: z.ZodError) {
+  return error.issues.map(({ path, code, message }) => ({ path, code, message }));
 }
 
 function clientIp(request: NextRequest): string {
@@ -58,9 +112,9 @@ function clientIp(request: NextRequest): string {
   // client controls. This still assumes the app sits behind a proxy that
   // overwrites these headers; a direct-to-Node deployment can be spoofed.
   const realIp = request.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
+  if (realIp && realIp.trim().length <= 64 && !realIp.includes(',')) return realIp.trim();
   const fwd = request.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0]!.trim();
+  if (fwd) return fwd.split(',').at(-1)?.trim().slice(0, 64) || 'unknown';
   return 'unknown';
 }
 
@@ -98,7 +152,7 @@ export function validate<T>(schema: z.ZodType<T>, value: unknown): T {
       'validation_error',
       parsed.error.issues[0]?.message ?? 'Invalid input',
       422,
-      parsed.error.issues
+      safeIssues(parsed.error)
     );
   }
   return parsed.data;
@@ -107,13 +161,13 @@ export function validate<T>(schema: z.ZodType<T>, value: unknown): T {
 function handlePrismaError(error: Prisma.PrismaClientKnownRequestError): HttpError {
   switch (error.code) {
     case 'P2002':
-      return new HttpError('conflict', 'Resource already exists', 409, { target: error.meta?.target });
+      return new HttpError('conflict', 'Resource already exists', 409);
     case 'P2025':
       return new HttpError('not_found', 'Resource not found', 404);
     case 'P2003':
       return new HttpError('bad_request', 'Foreign key constraint failed', 400);
     default:
-      return new HttpError('database_error', 'Database error', 500, { code: error.code });
+      return new HttpError('database_error', 'Database error', 500);
   }
 }
 
@@ -126,51 +180,63 @@ export function defineRoute<T, P = Record<string, string>>(
     routeContext?: { params?: Promise<P> }
   ): Promise<NextResponse> {
     const requestId = rid();
-    const env = getEnv();
-
-    if (options.rateLimit !== false) {
-      const rl = options.rateLimit ?? { rpm: env.RATE_LIMIT_RPM };
-      const key = `${request.method}:${new URL(request.url).pathname}:${clientIp(request)}`;
-      const result = rateLimit(key, rl);
-      if (!result.allowed) {
-        logger.warn('rate_limited', { requestId, key, resetMs: result.resetMs });
-        return NextResponse.json<ApiErr>(
-          {
-            data: null,
-            error: { code: 'rate_limited', message: 'Too many requests' },
-            requestId,
-          },
-          {
-            status: 429,
-            headers: {
-              'Retry-After': Math.ceil(result.resetMs / 1000).toString(),
-              'X-RateLimit-Remaining': '0',
-            },
-          }
-        );
-      }
-    }
-
-    let params = ((await routeContext?.params) ?? ({} as P)) as P;
-    if (options.paramsSchema) {
-      const parsed = options.paramsSchema.safeParse(params);
-      if (!parsed.success) {
-        return fail('bad_request', 'Invalid route parameters', 400, requestId, parsed.error.issues);
-      }
-      params = parsed.data;
-    }
-
-    let user: User | null = null;
-    if (options.auth) {
-      const supabase = await createServerSupabaseClient();
-      const { data } = await supabase.auth.getUser();
-      if (!data.user && options.auth !== 'optional') {
-        return fail('unauthorized', 'Unauthorized', 401, requestId);
-      }
-      user = data.user;
-    }
-
     try {
+      const env = getEnv();
+      if (options.rateLimit !== false) {
+        const rl = options.rateLimit ?? { rpm: env.RATE_LIMIT_RPM };
+        // Next routes have a fixed path template. Normalize dynamic identifiers
+        // so callers cannot evade limits by cycling through arbitrary IDs.
+        const path = options.rateLimitKey ?? new URL(request.url).pathname
+          .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, ':id')
+          .replace(/\b(?:T30|SLZ)-(?:\d{6}-[A-Z0-9]{5}|[A-Z0-9]{4}-\d{4})\b/gi, ':memberId');
+        const key = `${request.method}:${path}:${clientIp(request)}`;
+        const result = rateLimit(key, rl);
+        if (!result.allowed) {
+          logger.warn('rate_limited', { requestId, method: request.method, path, resetMs: result.resetMs });
+          return NextResponse.json<ApiErr>(
+            { data: null, error: { code: 'rate_limited', message: 'Too many requests' }, request_id: requestId },
+            {
+              status: 429,
+              headers: {
+                'Cache-Control': 'no-store',
+                'Retry-After': Math.ceil(result.resetMs / 1000).toString(),
+                'X-RateLimit-Remaining': '0',
+              },
+            }
+          );
+        }
+      }
+
+      let params = ((await routeContext?.params) ?? ({} as P)) as P;
+      if (options.paramsSchema) {
+        const parsed = options.paramsSchema.safeParse(params);
+        if (!parsed.success) {
+          return fail('bad_request', 'Invalid route parameters', 400, requestId, safeIssues(parsed.error));
+        }
+        params = parsed.data;
+      }
+
+      let user: User | null = null;
+      if (options.auth) {
+        const supabase = await createServerSupabaseClient();
+        const { data, error } = await supabase.auth.getUser();
+        if (error) logger.warn('auth_lookup_failed', { requestId });
+        if (!data.user && options.auth !== 'optional') {
+          return fail('unauthorized', 'Unauthorized', 401, requestId);
+        }
+        user = data.user;
+      }
+
+      // Cookie authenticated writes must originate from the configured app.
+      // JSON-only bodies prevent simple cross-origin form submissions as well.
+      if (user && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+        const origin = request.headers.get('origin');
+        const expectedOrigin = new URL(env.NEXT_PUBLIC_APP_URL).origin;
+        if (!origin || origin !== expectedOrigin) {
+          return fail('forbidden', 'Cross-origin request rejected', 403, requestId);
+        }
+      }
+
       const result = await handler({ request, params, user, requestId });
       return ok(result, requestId);
     } catch (error) {
@@ -181,15 +247,14 @@ export function defineRoute<T, P = Record<string, string>>(
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         const httpErr = handlePrismaError(error);
         logger.warn('prisma_error', { requestId, code: error.code });
-        return fail(httpErr.code, httpErr.message, httpErr.status, requestId, httpErr.details);
+        return fail(httpErr.code, httpErr.message, httpErr.status, requestId);
       }
       if (error instanceof z.ZodError) {
         const zerr = error as ZodError;
-        logger.warn('zod_error', { requestId, issues: zerr.issues });
-        return fail('validation_error', zerr.issues[0]?.message ?? 'Invalid input', 422, requestId, zerr.issues);
+        logger.warn('zod_error', { requestId, issues: safeIssues(zerr) });
+        return fail('validation_error', zerr.issues[0]?.message ?? 'Invalid input', 422, requestId, safeIssues(zerr));
       }
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      logger.error('unhandled_error', { requestId, message });
+      logger.error('unhandled_error', { requestId, errorName: error instanceof Error ? error.name : 'UnknownError' });
       return fail('internal_error', 'Internal server error', 500, requestId);
     }
   };

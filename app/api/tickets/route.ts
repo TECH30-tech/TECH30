@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { defineRoute, validate } from '@/lib/http';
+import { defineRoute, validate, readJson, forbidden, badRequest } from '@/lib/http';
 import { ticketSchema } from '@/lib/validations/ticket';
 import type { Ticket } from '@/types/ticket';
 
@@ -23,6 +23,7 @@ export const GET = defineRoute(
     const tickets = await prisma.ticket.findMany({
       where: { userId: user!.id },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     });
     return tickets.map(serialize);
   },
@@ -31,8 +32,21 @@ export const GET = defineRoute(
 
 export const POST = defineRoute(
   async ({ user, request }) => {
-    const body = await request.json().catch(() => null);
+    const profile = await prisma.profile.findUnique({
+      where: { id: user!.id },
+      select: { status: true },
+    });
+    if (!profile || profile.status === 'pending') forbidden('Membership access is required');
+    const body = await readJson(request);
     const input = validate(ticketSchema, body);
+
+    if (input.community_id) {
+      const community = await prisma.community.findFirst({
+        where: { id: input.community_id, isActive: true },
+        select: { id: true },
+      });
+      if (!community) badRequest('Community is unavailable');
+    }
 
     const created = await prisma.ticket.create({
       data: {

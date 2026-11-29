@@ -11,20 +11,13 @@ export interface LeaderboardPointsRow {
 
 const APPROVED_STATUSES: MemberStatus[] = [MemberStatus.member, MemberStatus.probationary];
 
-async function approvedUserIds(): Promise<string[]> {
-  const rows = await prisma.profile.findMany({
-    where: { status: { in: APPROVED_STATUSES } },
-    select: { id: true },
-  });
-  return rows.map((r) => r.id);
-}
-
 function activityLogWhere(
   period: LeaderboardPeriod,
   extra: Prisma.ActivityLogWhereInput = {}
 ): Prisma.ActivityLogWhereInput {
   const base: Prisma.ActivityLogWhereInput = {
     action: 'points_awarded',
+    user: { status: { in: APPROVED_STATUSES } },
     ...extra,
   };
 
@@ -43,12 +36,9 @@ export async function getLeaderboardRows(
   period: LeaderboardPeriod,
   take: number
 ): Promise<LeaderboardPointsRow[]> {
-  const ids = await approvedUserIds();
-  if (ids.length === 0) return [];
-
   const aggregated = await prisma.activityLog.groupBy({
     by: ['userId'],
-    where: activityLogWhere(period, { userId: { in: ids } }),
+    where: activityLogWhere(period),
     _sum: { points: true },
     orderBy: { _sum: { points: 'desc' } },
     take,
@@ -91,12 +81,9 @@ export async function countHigherScores(
   points: number,
   period: LeaderboardPeriod
 ): Promise<number> {
-  const ids = await approvedUserIds();
-  if (ids.length === 0) return 0;
-
   const aggregated = await prisma.activityLog.groupBy({
     by: ['userId'],
-    where: activityLogWhere(period, { userId: { in: ids } }),
+    where: activityLogWhere(period),
     _sum: { points: true },
     having: { points: { _sum: { gt: points } } },
   });

@@ -215,7 +215,10 @@ async function loadEntries(period: Period): Promise<LeaderboardEntry[]> {
   if (pointsRows.length === 0) return [];
 
   const profiles = await prisma.profile.findMany({
-    where: { id: { in: pointsRows.map((r) => r.userId) } },
+    where: {
+      id: { in: pointsRows.map((r) => r.userId) },
+      status: { in: [MemberStatus.member, MemberStatus.probationary] },
+    },
     select: profileSelect,
   });
 

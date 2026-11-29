@@ -15,15 +15,17 @@ export function buildWhere(
   const { q, branch, year } = filters;
   const where: Prisma.ProfileWhereInput = { status };
 
-  if (q?.trim()) {
-    where.name = { contains: q.trim(), mode: "insensitive" };
+  const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  const branchFilter = typeof branch === "string" ? branch.trim().slice(0, 50) : "";
+  if (query) {
+    where.name = { contains: query, mode: "insensitive" };
   }
-  if (branch) {
-    where.branch = { equals: branch, mode: "insensitive" };
+  if (branchFilter) {
+    where.branch = { equals: branchFilter, mode: "insensitive" };
   }
-  if (year) {
+  if (typeof year === "string" && /^[1-5]$/.test(year)) {
     const y = Number(year);
-    if (!Number.isNaN(y)) {
+    if (Number.isInteger(y)) {
       where.year = y;
     }
   }
@@ -32,8 +34,8 @@ export function buildWhere(
 }
 
 export function paginate(total: number, rawPage: string | undefined, pageSize: number) {
-  const requested = rawPage ? Number(rawPage) : 1;
-  const currentPage = Number.isNaN(requested) || requested < 1 ? 1 : requested;
+  const requested = typeof rawPage === "string" ? Number(rawPage) : 1;
+  const currentPage = !Number.isSafeInteger(requested) || requested < 1 ? 1 : requested;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const clampedPage = Math.min(currentPage, totalPages);
   const skip = (clampedPage - 1) * pageSize;

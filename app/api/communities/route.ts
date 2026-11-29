@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { defineRoute, validate } from '@/lib/http';
+import { defineRoute, readJson, validate, badRequest, forbidden } from '@/lib/http';
 import type { CommunityWithMembership } from '@/types/community';
 
 export const GET = defineRoute(
@@ -8,6 +8,7 @@ export const GET = defineRoute(
     const communities = await prisma.community.findMany({
       where: { isActive: true },
       orderBy: { name: 'asc' },
+      take: 100,
     });
 
     let joined = new Set<string>();
@@ -35,12 +36,23 @@ export const GET = defineRoute(
   { auth: 'optional' }
 );
 
-const joinSchema = z.object({ community_id: z.string().uuid() });
+const joinSchema = z.object({ community_id: z.string().uuid() }).strict();
 
 export const POST = defineRoute(
   async ({ user, request }) => {
-    const body = await request.json().catch(() => null);
+    const body = await readJson(request, 1024);
     const input = validate(joinSchema, body);
+
+    const profile = await prisma.profile.findUnique({
+      where: { id: user!.id },
+      select: { status: true },
+    });
+    if (!profile || profile.status === 'pending') forbidden('Membership access is required');
+    const community = await prisma.community.findFirst({
+      where: { id: input.community_id, isActive: true },
+      select: { id: true },
+    });
+    if (!community) badRequest('Community is unavailable');
 
     await prisma.communityMember.upsert({
       where: {
