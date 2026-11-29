@@ -483,6 +483,25 @@ body.modal-open main {
 .t30-nav-drop.t30-nav-drop-min span { opacity: 1; }
 .t30-nav-drop-min .t30-dd-head, .t30-nav-drop.t30-nav-drop-min .t30-dd-lock { color: #8f9ab0 !important; }
 
+/* ===== TRANSIT BUTTON ===== */
+.t30-transit-btn {
+  width: 100%; background: #e9e7e0; color: #07070a;
+  border: none; font-family: 'Space Mono', ui-monospace, monospace;
+  font-weight: 700; font-size: 12px; letter-spacing: 0.16em;
+  text-transform: uppercase; padding: 15px 22px; cursor: none;
+  position: relative; overflow: hidden; isolation: isolate;
+  transition: color 0.34s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.t30-transit-btn::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; /* behind the label */
+  background: #07070a;
+  transform: translateX(-101%);
+  transition: transform 0.38s cubic-bezier(0.7, 0, 0.3, 1);
+}
+.t30-transit-btn:hover::before { transform: translateX(0); }
+.t30-transit-btn:hover { color: #e9e7e0; }
+.t30-transit-btn > span { position: relative; z-index: 1; }
+
 /* ===== PROFILE PAGE ===== */
 .t30-wrap {
   position: relative; z-index: 10; min-height: 100vh;
