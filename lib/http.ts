@@ -200,4 +200,4 @@ export function defineRoute<T, P = Record<string, string>>(
   };
 }
 
-export const uuidSchema = z.string().uuid();
+
