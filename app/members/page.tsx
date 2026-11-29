@@ -6,7 +6,10 @@ import {
   buildWhere,
   paginate,
   MEMBERS_PAGE_SIZE,
+  getFilterOptions,
+  getMembersBasePage,
   type MemberFilters,
+  type MemberListRow,
 } from "@/lib/members-queries";
 import { BRAND_HANDLE_PREFIX } from "@/lib/constants";
 import { SigilAvatar } from "@/app/components/SigilAvatar";
@@ -20,7 +23,6 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsAdmin } from "@/lib/guards";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 60;
 
 export const metadata = {
   title: "Members // TECH30",
@@ -54,47 +56,7 @@ export default async function MembersPage({ searchParams }: Props) {
   const { data: { user } } = await supabase.auth.getUser();
   const isAdmin = user ? await getIsAdmin(user.id) : false;
 
-  const approvedWhere = {
-    status: { in: [MemberStatus.member, MemberStatus.probationary] as MemberStatus[] },
-  };
-
-  const [branchRows, yearRows] = await Promise.all([
-    prisma.profile.findMany({
-      where: approvedWhere,
-      select: { branch: true },
-      distinct: ["branch"],
-    }),
-    prisma.profile.findMany({
-      where: approvedWhere,
-      select: { year: true },
-      distinct: ["year"],
-    }),
-  ]);
-
-  const branches = branchRows
-    .map((r) => r.branch)
-    .filter((b): b is string => Boolean(b))
-    .sort();
-  const years = yearRows
-    .map((r) => r.year)
-    .filter((y): y is number => y != null)
-    .sort((a, b) => a - b);
-
-  const [membersCount, probationaryCount] = await Promise.all([
-    prisma.profile.count({ where: buildWhere(MemberStatus.member, filters) }),
-    prisma.profile.count({ where: buildWhere(MemberStatus.probationary, filters) }),
-  ]);
-
-  const membersPagination = paginate(membersCount, rawPage, MEMBERS_PAGE_SIZE);
-  const probationaryPagination = paginate(
-    probationaryCount,
-    rawPage,
-    MEMBERS_PAGE_SIZE
-  );
-
-  const totalCount = membersCount + probationaryCount;
-
-  const select = {
+  const listSelect = {
     name: true,
     email: true,
     headline: true,
@@ -107,22 +69,67 @@ export default async function MembersPage({ searchParams }: Props) {
     status: true,
   };
 
-  const [members, probationary] = await Promise.all([
-    prisma.profile.findMany({
-      where: buildWhere(MemberStatus.member, filters),
-      select,
-      orderBy: { name: "asc" },
-      skip: membersPagination.skip,
-      take: membersPagination.take,
-    }),
-    prisma.profile.findMany({
-      where: buildWhere(MemberStatus.probationary, filters),
-      select,
-      orderBy: { name: "asc" },
-      skip: probationaryPagination.skip,
-      take: probationaryPagination.take,
-    }),
-  ]);
+  const isBasePage =
+    !filters.q && !filters.branch && !filters.year && (!rawPage || rawPage === "1");
+
+  let branches: string[] = [];
+  let years: number[] = [];
+  let membersCount = 0;
+  let probationaryCount = 0;
+  let members: MemberListRow[] = [];
+  let probationary: MemberListRow[] = [];
+
+  if (isBasePage) {
+    const base = await getMembersBasePage();
+    branches = base.branches;
+    years = base.years;
+    membersCount = base.membersCount;
+    probationaryCount = base.probationaryCount;
+    members = base.members;
+    probationary = base.probationary;
+  } else {
+    const options = await getFilterOptions();
+    branches = options.branches;
+    years = options.years;
+
+    [membersCount, probationaryCount] = await Promise.all([
+      prisma.profile.count({ where: buildWhere(MemberStatus.member, filters) }),
+      prisma.profile.count({ where: buildWhere(MemberStatus.probationary, filters) }),
+    ]);
+
+    const membersPagination = paginate(membersCount, rawPage, MEMBERS_PAGE_SIZE);
+    const probationaryPagination = paginate(
+      probationaryCount,
+      rawPage,
+      MEMBERS_PAGE_SIZE
+    );
+
+    [members, probationary] = await Promise.all([
+      prisma.profile.findMany({
+        where: buildWhere(MemberStatus.member, filters),
+        select: listSelect,
+        orderBy: { name: "asc" },
+        skip: membersPagination.skip,
+        take: membersPagination.take,
+      }),
+      prisma.profile.findMany({
+        where: buildWhere(MemberStatus.probationary, filters),
+        select: listSelect,
+        orderBy: { name: "asc" },
+        skip: probationaryPagination.skip,
+        take: probationaryPagination.take,
+      }),
+    ]);
+  }
+
+  const membersPagination = paginate(membersCount, rawPage, MEMBERS_PAGE_SIZE);
+  const probationaryPagination = paginate(
+    probationaryCount,
+    rawPage,
+    MEMBERS_PAGE_SIZE
+  );
+
+  const totalCount = membersCount + probationaryCount;
 
   function href(overrides: Record<string, string | undefined>) {
     const next = new URLSearchParams();
@@ -385,18 +392,7 @@ function FilterRow({
   );
 }
 
-interface Row {
-  name: string | null;
-  email: string;
-  headline: string | null;
-  role: string | null;
-  branch: string | null;
-  year: number | null;
-  memberId: string | null;
-  avatarUrl: string | null;
-  customSigil: boolean[];
-  status: MemberStatus;
-}
+type Row = MemberListRow;
 
 function Section({
   title,

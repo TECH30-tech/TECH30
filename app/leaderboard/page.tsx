@@ -1,13 +1,13 @@
-import { MemberStatus, Prisma } from "@prisma/client";
+import { MemberStatus } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { rankWithTies } from "@/lib/points";
 import {
-  getLeaderboardRows,
+  getLeaderboardEntries,
   getUserPoints,
   countHigherScores,
-  type LeaderboardPeriod,
+  type LeaderboardEntry,
 } from "@/lib/points-queries";
 import { SigilAvatar } from "@/app/components/SigilAvatar";
 import { hashSigil } from "@/app/lib/sigils";
@@ -20,7 +20,6 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getIsAdmin } from "@/lib/guards";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 60;
 
 export const metadata = {
   title: "Leaderboard // TECH30",
@@ -53,18 +52,6 @@ interface Props {
   searchParams?: Promise<{ period?: string }>;
 }
 
-interface LeaderboardEntry {
-  userId: string;
-  memberId: string | null;
-  name: string | null;
-  avatarUrl: string | null;
-  customSigil: boolean[];
-  branch: string | null;
-  year: number | null;
-  status: MemberStatus;
-  points: number;
-}
-
 export default async function LeaderboardPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
   const period: Period = params.period === "month" ? "month" : "all";
@@ -73,7 +60,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
   const { data: { user } } = await supabase.auth.getUser();
   const isAdmin = user ? await getIsAdmin(user.id) : false;
 
-  const entries = await loadEntries(period);
+  const entries = await getLeaderboardEntries(period, TAKE);
   const topFifty = rankWithTies(entries);
 
   let yourRow: (LeaderboardEntry & { rank: number }) | null = null;
@@ -81,10 +68,28 @@ export default async function LeaderboardPage({ searchParams }: Props) {
   if (user) {
     const isInTop = topFifty.some((r) => r.userId === user.id);
     if (!isInTop) {
-      const yourEntry = await loadUserEntry(user.id, period);
-      if (yourEntry && yourEntry.points !== 0) {
-        const higher = await countHigher(yourEntry.points, period);
-        yourRow = { ...yourEntry, rank: higher + 1 };
+      const [profile, points] = await Promise.all([
+        prisma.profile.findUnique({
+          where: { id: user.id },
+          select: profileSelect,
+        }),
+        getUserPoints(user.id, period),
+      ]);
+
+      if (profile && profile.status !== MemberStatus.pending && points !== 0) {
+        const higher = await countHigherScores(points, period);
+        yourRow = {
+          userId: profile.id,
+          memberId: profile.memberId,
+          name: profile.name,
+          avatarUrl: profile.avatarUrl,
+          customSigil: profile.customSigil,
+          branch: profile.branch,
+          year: profile.year,
+          status: profile.status,
+          points,
+          rank: higher + 1,
+        };
       }
     }
   }
@@ -210,41 +215,6 @@ export default async function LeaderboardPage({ searchParams }: Props) {
   );
 }
 
-async function loadEntries(period: Period): Promise<LeaderboardEntry[]> {
-  const pointsRows = await getLeaderboardRows(period as LeaderboardPeriod, TAKE);
-  if (pointsRows.length === 0) return [];
-
-  const profiles = await prisma.profile.findMany({
-    where: { id: { in: pointsRows.map((r) => r.userId) } },
-    select: profileSelect,
-  });
-
-  const byId = new Map(profiles.map((p) => [p.id, p]));
-
-  return pointsRows
-    .map((r) => toEntry(byId.get(r.userId)!, r.points))
-    .filter((e): e is LeaderboardEntry => e !== null);
-}
-
-async function loadUserEntry(
-  userId: string,
-  period: Period
-): Promise<LeaderboardEntry | null> {
-  const profile = await prisma.profile.findUnique({
-    where: { id: userId },
-    select: profileSelect,
-  });
-
-  if (!profile || profile.status === MemberStatus.pending) return null;
-
-  const points = await getUserPoints(userId, period as LeaderboardPeriod);
-  return points === 0 ? null : toEntry(profile, points);
-}
-
-async function countHigher(points: number, period: Period): Promise<number> {
-  return countHigherScores(points, period as LeaderboardPeriod);
-}
-
 const profileSelect = {
   id: true,
   memberId: true,
@@ -255,23 +225,6 @@ const profileSelect = {
   year: true,
   status: true,
 } as const;
-
-type ProfileSelect = Prisma.ProfileGetPayload<{ select: typeof profileSelect }>;
-
-function toEntry(profile: ProfileSelect | undefined, points: number): LeaderboardEntry | null {
-  if (!profile) return null;
-  return {
-    userId: profile.id,
-    memberId: profile.memberId,
-    name: profile.name,
-    avatarUrl: profile.avatarUrl,
-    customSigil: profile.customSigil,
-    branch: profile.branch,
-    year: profile.year,
-    status: profile.status,
-    points,
-  };
-}
 
 function renderRow(
   row: LeaderboardEntry & { rank: number },

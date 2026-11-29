@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { defineRoute, notFound, validate } from '@/lib/http';
 import { profileSchema } from '@/lib/validations/profile';
+import { revalidateTag } from 'next/cache';
 import type { MembershipCard } from '@/types/membership';
 
 export const GET = defineRoute(
@@ -79,6 +80,9 @@ export const PATCH = defineRoute(
       where: { id: user!.id },
       data,
     });
+
+    revalidateTag('members', { expire: 0 });
+    revalidateTag('leaderboard', { expire: 0 });
 
     return {
       id: updated.id,
