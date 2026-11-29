@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { extractInitials } from "../lib/utils";
 import { useNavGlField } from "../hooks/useNavGlField";
 import { GoogleSignIn } from "./GoogleSignIn";
+import { NAV_ITEMS } from "../lib/navItems";
 
 export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
   const pathname = usePathname();
@@ -161,8 +162,6 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
   }
 
   const isProfile = pathname === "/profile";
-  const isMembers = pathname === "/members";
-  const isLeaderboard = pathname === "/leaderboard";
 
   return (
     <>
@@ -203,50 +202,27 @@ export function Navbar({ isAdmin }: { isAdmin?: boolean }) {
             <span className="t30-nav-brandsig" />
             TECH30
           </Link>
-          <Link
-            className={`t30-nav-tab${isMembers ? " t30-active" : ""}`}
-            href="/members"
-          >
-            Members
-          </Link>
-          <Link
-            className={`t30-nav-tab${isLeaderboard ? " t30-active" : ""}`}
-            href="/leaderboard"
-          >
-            Global L.
-          </Link>
-          <button
-            className="t30-nav-tab t30-locked"
-            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
-          >
-            Hall of Fame<span className="t30-lock" />
-            <span className="t30-tip">ACCESS LOCKED</span>
-          </button>
-          <button
-            className="t30-nav-tab t30-locked"
-            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
-          >
-            Community<span className="t30-lock" />
-            <span className="t30-tip">ACCESS LOCKED</span>
-          </button>
-          <button
-            className="t30-nav-tab t30-locked"
-            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
-          >
-            Tech30<span className="t30-lock" />
-            <span className="t30-tip">ACCESS LOCKED</span>
-          </button>
-          <button
-            className="t30-nav-tab t30-locked"
-            onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
-            onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
-          >
-            Games<span className="t30-lock" />
-            <span className="t30-tip">ACCESS LOCKED</span>
-          </button>
+          {NAV_ITEMS.map(({ label, href }) =>
+            href ? (
+              <Link
+                key={label}
+                className={`t30-nav-tab${pathname === href ? " t30-active" : ""}`}
+                href={href}
+              >
+                {label}
+              </Link>
+            ) : (
+              <button
+                key={label}
+                className="t30-nav-tab t30-locked"
+                onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
+                onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
+              >
+                {label}<span className="t30-lock" />
+                <span className="t30-tip">ACCESS LOCKED</span>
+              </button>
+            )
+          )}
         </div>
 
         <div className="t30-nav-right">

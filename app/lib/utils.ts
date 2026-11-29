@@ -39,13 +39,3 @@ export function randomRange(min: number, max: number): number {
 export function jitter(base: number, spread: number): number {
   return base + (Math.random() - 0.5) * 2 * spread;
 }
-
-export function pickWeighted<T extends { weight: number }>(lines: T[]): T {
-  const total = lines.reduce((s, l) => s + l.weight, 0);
-  let r = Math.random() * total;
-  for (const line of lines) {
-    r -= line.weight;
-    if (r <= 0) return line;
-  }
-  return lines[lines.length - 1];
-}

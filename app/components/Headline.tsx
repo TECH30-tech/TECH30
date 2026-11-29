@@ -1,8 +1,9 @@
 import { RefObject } from "react";
+import { HOME_COPY, type HomePhase } from "../lib/homeContent";
 
 interface Props {
   headlineRef: RefObject<HTMLHeadingElement | null>;
-  lines: string[];
+  phase: HomePhase;
 }
 
 // React owns all text, including the glitch overlays; useHeroGlitch only animates these elements.
@@ -16,31 +17,22 @@ function LineContent({ text }: { text: string }) {
   );
 }
 
-export function Headline({ headlineRef, lines }: Props) {
+export function Headline({ headlineRef, phase }: Props) {
+  const lines = HOME_COPY[phase].headline;
   return (
     <h1
       ref={headlineRef}
       id="headline"
       className="headline"
-      aria-label={lines.join(" ")}
-      style={{
-        position: "relative",
-        fontFamily: "'Anton', sans-serif",
-        fontWeight: 400,
-        textTransform: "uppercase",
-        lineHeight: 0.92,
-        letterSpacing: "0.005em",
-        fontSize: "clamp(3.2rem, 13.5vw, 13rem)",
-        color: "#e9e7e0",
-        maxWidth: "14ch",
-      }}
+      data-phase={phase}
+      aria-label={lines.join(" ").trim()}
     >
-      <span className="ln headline-l1" style={{ height: 180, fontSize: 198 }}>
-        <LineContent text={lines[0]} />
-      </span>{" "}
-      <span className="ln">
-        <LineContent text={lines[1]} />
-      </span>
+      {/* keyed by position: the glitch hook holds these elements across the text swap */}
+      {lines.map((line, i) => (
+        <span key={i} className="ln">
+          <LineContent text={line} />
+        </span>
+      ))}
     </h1>
   );
 }
