@@ -72,7 +72,7 @@ export function useRepoCheck(handlers: { onUnlinked: () => void; onSignedOut: ()
           reason: reason ?? json?.error?.message ?? "Could not reach the server.",
         });
       }
-      set({ phase: "error", key, retry: true, reason: "GitHub is still preparing. Try again shortly." });
+      set({ phase: "error", key, retry: true, reason: `${note} Try again in a few minutes.` });
     },
     [set],
   );

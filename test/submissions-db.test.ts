@@ -86,7 +86,7 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
       await run(tx, insert(a));
       assert.equal(await run(tx, `UPDATE submissions SET repo_owner = 'acme', repo_name = 'rocket'`), 1);
       await asOwner(tx);
-      await run(tx, `UPDATE submissions SET status = 'submitted', github_login = 'octocat' WHERE user_id = '${a}'`);
+      await run(tx, `UPDATE submissions SET status = 'submitted', github_login = '${a}', github_id = '${a}' WHERE user_id = '${a}'`);
       await asUser(tx, a);
       assert.equal(await run(tx, `UPDATE submissions SET parts = 'changed'`), 0);
       assert.equal(await count(tx, `status = 'submitted' AND parts = 'mine'`), 1);
@@ -150,6 +150,7 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
       await run(tx, insert(a));
       for (const set of [
         `github_login = 'someone'`,
+        `github_id = '1'`,
         `status = 'submitted'`,
         `submitted_at = now()`,
         `repo_snapshot = '{}'`,
@@ -189,8 +190,43 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
       const mine = `WHERE user_id = '${a}'`;
       await fails(tx, CHECK, `UPDATE submissions SET status = 'submitted' ${mine}`);
       await fails(tx, CHECK, `UPDATE submissions SET status = 'approved' ${mine}`);
-      assert.equal(await run(tx, `UPDATE submissions SET status = 'submitted', github_login = '${a}' ${mine}`), 1);
+      await fails(tx, CHECK, `UPDATE submissions SET status = 'submitted', github_login = '${a}' ${mine}`);
+      assert.equal(await run(tx, `UPDATE submissions SET status = 'submitted', github_login = '${a}', github_id = '${a}' ${mine}`), 1);
       await fails(tx, CHECK, `UPDATE submissions SET github_login = NULL ${mine}`);
+    }));
+
+  test('one row per GitHub account id per cycle', () =>
+    scenario(async (tx, a, b) => {
+      await run(tx, `INSERT INTO submissions (user_id, cycle, github_id) VALUES ('${a}', 1, '${a}')`);
+      await fails(tx, UNIQUE, `INSERT INTO submissions (user_id, cycle, github_id) VALUES ('${b}', 1, '${a}')`);
+      assert.equal(await run(tx, `INSERT INTO submissions (user_id, cycle, github_id) VALUES ('${b}', 2, '${a}')`), 1);
+    }));
+
+  test('the database limits answers and repository names', () =>
+    scenario(async (tx, a) => {
+      await asUser(tx, a);
+      await run(tx, insert(a));
+      for (const set of [
+        `parts = repeat('x', 401)`,
+        `hardest_problem = repeat('x', 401)`,
+        `repo_owner = '<script>'`,
+        `repo_owner = repeat('o', 40)`,
+        `repo_name = 'a/b'`,
+        `repo_name = repeat('r', 101)`,
+      ]) {
+        await fails(tx, CHECK, `UPDATE submissions SET ${set}`);
+      }
+      assert.equal(await run(tx, `UPDATE submissions SET parts = repeat('x', 400), repo_owner = 'a-b', repo_name = '.github'`), 1);
+    }));
+
+  test('Supabase roles have no access to profiles', () =>
+    scenario(async (tx, a) => {
+      for (const role of ['anon', 'authenticated']) {
+        await run(tx, `SET LOCAL ROLE ${role}`);
+        await fails(tx, RLS_DENIED, 'SELECT email FROM profiles');
+        await fails(tx, RLS_DENIED, `UPDATE profiles SET github_login = 'stolen' WHERE id = '${a}'`);
+        await asOwner(tx);
+      }
     }));
 
   test('updated_at is maintained by the database', () =>

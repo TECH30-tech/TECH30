@@ -8,6 +8,10 @@ import { rateLimit } from '@/lib/rate-limit';
 
 export const BODY_LIMIT = 16 * 1024;
 
+// Repo checks and submits share the server's GitHub quota (5,000 calls an hour,
+// up to 8 per check): 30 at once, then one a minute for each account.
+export const limitGitHubUse = (userId: string) => limitAccount('github-budget', userId, { rpm: 1, burst: 30 });
+
 export function limitAccount(action: string, userId: string, limit: { rpm: number; burst: number }) {
   if (!rateLimit(`${action}:account:${userId}`, limit).allowed) {
     throw new HttpError('rate_limited', 'Too many requests. Try again shortly.', 429);

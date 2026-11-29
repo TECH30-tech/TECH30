@@ -6,7 +6,7 @@ import { profileSchema } from '@/lib/validations/profile';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-function github(token: unknown = { access_token: 'user-access-token' }, user: unknown = { login: 'OctoCat', type: 'User' }) {
+function github(token: unknown = { access_token: 'user-access-token' }, user: unknown = { id: 583231, login: 'OctoCat', type: 'User' }) {
   mockFetch((url) => (url.pathname === '/login/oauth/access_token' ? json(token) : json(user)));
 }
 
@@ -51,11 +51,11 @@ test('start sends the member to GitHub with a state tied to them', async () => {
   assert.ok(!to.toString().includes(SECRETS.GITHUB_CLIENT_SECRET));
 });
 
-test('stores the verified login in lowercase and ignores typed names', async () => {
+test('stores the verified login and id, and ignores typed names', async () => {
   const id = signIn(null);
   const { response, to } = await callback({ code: 'abc', state: 's1', login: 'someone-else', github_login: 'someone-else' }, `${id}:s1`);
   assert.equal(to, '/apply?github=linked');
-  assert.deepEqual(updates, [{ id, githubLogin: 'octocat' }]);
+  assert.deepEqual(updates, [{ id, githubLogin: 'octocat', githubId: '583231' }]);
   assert.equal(response.cookies.get('t30_github_state')?.value, '');
 });
 
@@ -86,9 +86,10 @@ test('cancelling on GitHub is reported', async () => {
 
 test('a bad code, organisation or odd login is not stored', async () => {
   const cases: [unknown, unknown][] = [
-    [{ error: 'bad_verification_code' }, { login: 'octocat', type: 'User' }],
-    [{ access_token: 'user-access-token' }, { login: 'some-org', type: 'Organization' }],
-    [{ access_token: 'user-access-token' }, { login: 'not a login', type: 'User' }],
+    [{ error: 'bad_verification_code' }, { id: 1, login: 'octocat', type: 'User' }],
+    [{ access_token: 'user-access-token' }, { id: 1, login: 'some-org', type: 'Organization' }],
+    [{ access_token: 'user-access-token' }, { id: 1, login: 'not a login', type: 'User' }],
+    [{ access_token: 'user-access-token' }, { login: 'octocat', type: 'User' }],
     [{ access_token: 'user-access-token' }, { message: 'Bad credentials' }],
   ];
   for (const [token, user] of cases) {

@@ -20,15 +20,19 @@ export function githubOAuthConfig() {
 
 const tokenSchema = z.object({ access_token: z.string().min(1) });
 const userSchema = z.object({
+  id: z.number().int().positive(),
   login: z.string().regex(/^[A-Za-z0-9-]{1,39}$/),
   type: z.literal('User'),
 });
 
-/** The lowercase login of whoever authorised the code. Throws on any failure. */
-export async function fetchVerifiedLogin(
+/**
+ * Whoever authorised the code: lowercase login, plus the numeric id that stays the
+ * same when the login is renamed. Throws on any failure.
+ */
+export async function fetchVerifiedAccount(
   code: string,
   config: NonNullable<ReturnType<typeof githubOAuthConfig>>,
-): Promise<string> {
+): Promise<{ githubLogin: string; githubId: string }> {
   const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -53,5 +57,6 @@ export async function fetchVerifiedLogin(
     signal: AbortSignal.timeout(8_000),
   });
   if (!userResponse.ok) throw new Error('GitHub user lookup failed');
-  return userSchema.parse(await userResponse.json()).login.toLowerCase();
+  const { id, login } = userSchema.parse(await userResponse.json());
+  return { githubLogin: login.toLowerCase(), githubId: String(id) };
 }

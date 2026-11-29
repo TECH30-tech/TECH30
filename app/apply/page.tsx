@@ -39,6 +39,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
       year: true,
       memberId: true,
       githubLogin: true,
+      githubId: true,
       isAdmin: true,
       isOwner: true,
     },
@@ -57,7 +58,8 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
         <ApplyForm
           state={state}
           identity={{ name: profile.name?.trim() || profile.email, line: identityLine(profile) }}
-          githubLogin={profile.githubLogin}
+          // A link without the account id cannot submit: ask for it again.
+          githubLogin={profile.githubId ? profile.githubLogin : null}
           notice={github && Object.hasOwn(GITHUB_NOTICES, github) ? GITHUB_NOTICES[github] : null}
         />
       </main>

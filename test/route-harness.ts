@@ -20,13 +20,13 @@ Object.assign(process.env, {
 
 export const session: { user: { id: string; email: string } | null } = { user: null };
 export const profiles = new Map<string, { githubLogin: string | null }>();
-export const updates: { id: string; githubLogin: string }[] = [];
+export const updates: { id: string; githubLogin: string; githubId: string }[] = [];
 
 (globalThis as unknown as { __prismaClient: unknown }).__prismaClient = {
   profile: {
     findUnique: async ({ where }: { where: { id: string } }) => profiles.get(where.id) ?? null,
-    update: async ({ where, data }: { where: { id: string }; data: { githubLogin: string } }) => {
-      updates.push({ id: where.id, githubLogin: data.githubLogin });
+    update: async ({ where, data }: { where: { id: string }; data: { githubLogin: string; githubId: string } }) => {
+      updates.push({ id: where.id, ...data });
       profiles.set(where.id, { githubLogin: data.githubLogin });
     },
   },

@@ -5,6 +5,7 @@ import {
   assertBeforeEnvDeadline,
   BODY_LIMIT,
   limitAccount,
+  limitGitHubUse,
   saveDraft,
   toSubmissionJson,
 } from '@/lib/apply/submissions';
@@ -23,11 +24,11 @@ const FAILURES: Record<Failed, [code: string, status: number, message: string]> 
   rate_limited: ['github_rate_limited', 503, 'GitHub is busy. Try again later.'],
 };
 
-function isTakenLogin(error: unknown): boolean {
+function isTakenAccount(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002' &&
-    String(error.meta?.target).includes('github_login')
+    /github_(login|id)/.test(String(error.meta?.target))
   );
 }
 
@@ -44,10 +45,14 @@ export const POST = defineRoute(
     await asAccount(userId, (tx) => saveDraft(tx, userId, fields));
 
     // OWNER: profiles has no RLS policy for accounts.
-    const profile = await prisma.profile.findUnique({ where: { id: userId }, select: { githubLogin: true } });
-    const githubLogin = profile?.githubLogin;
-    if (!githubLogin) throw new HttpError('github_not_linked', 'Link your GitHub account first', 403);
+    const profile = await prisma.profile.findUnique({
+      where: { id: userId },
+      select: { githubLogin: true, githubId: true },
+    });
+    const { githubLogin, githubId } = profile ?? {};
+    if (!githubLogin || !githubId) throw new HttpError('github_not_linked', 'Link your GitHub account first', 403);
 
+    limitGitHubUse(userId);
     const check = await runRepoCheck(input.repo_url, githubLogin, requestId, { fresh: true });
     if (check.result !== 'verified') {
       const [code, status, message] = FAILURES[check.result];
@@ -60,7 +65,7 @@ export const POST = defineRoute(
       return await asAccount(userId, async (tx) => {
         // RLS again, at write time. This also locks the row until commit.
         const id = await saveDraft(tx, userId, { ...fields, repo: check.repo });
-        // OWNER: status, submitted_at, github_login and repo_snapshot are not writable by accounts.
+        // OWNER: status, submitted_at, the GitHub account and repo_snapshot are not writable by accounts.
         await asOwner(tx);
         const row = await tx.submission.update({
           where: { id, userId, status: 'draft' },
@@ -68,9 +73,11 @@ export const POST = defineRoute(
             status: 'submitted',
             submittedAt: new Date(),
             githubLogin,
+            githubId,
             repoSnapshot: {
               checked_at: new Date().toISOString(),
               github_login: githubLogin,
+              github_id: githubId,
               repo: { owner: check.repo.owner, name: check.repo.name },
               stats: check.stats,
             },
@@ -79,7 +86,7 @@ export const POST = defineRoute(
         return { submission: toSubmissionJson(row) };
       });
     } catch (error) {
-      if (isTakenLogin(error)) {
+      if (isTakenAccount(error)) {
         throw new HttpError('github_already_used', 'This GitHub account already has a submission for this cycle', 409);
       }
       throw error;

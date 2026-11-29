@@ -18,11 +18,16 @@ BEGIN;
 ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.apply_config ENABLE ROW LEVEL SECURITY;
 
+-- profiles holds github_login and github_id, which decide who may submit what.
+-- No Supabase role gets any access; the app reads and writes it as the owner.
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.profiles FROM anon, authenticated;
+
 -- Supabase grants everything on new tables to these roles by default.
 REVOKE ALL ON public.submissions, public.apply_config FROM anon, authenticated;
 
 GRANT SELECT ON public.apply_config, public.submissions TO authenticated;
--- github_login, repo_snapshot, status and submitted_at are server-only: not granted.
+-- github_login, github_id, repo_snapshot, status and submitted_at are server-only: not granted.
 GRANT INSERT (user_id, cycle, repo_owner, repo_name, parts, hardest_problem) ON public.submissions TO authenticated;
 GRANT UPDATE (repo_owner, repo_name, parts, hardest_problem) ON public.submissions TO authenticated;
 

@@ -39,9 +39,12 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
   }
 
   /** A signed-in account with a linked GitHub login (or none). */
-  async function account(githubLogin: string | null = `gh-${randomUUID().slice(0, 18)}`) {
+  async function account(
+    githubLogin: string | null = `gh-${randomUUID().slice(0, 18)}`,
+    githubId: string | null = githubLogin && `id-${githubLogin}`,
+  ) {
     const id = randomUUID();
-    await db.profile.create({ data: { id, email: `${id}@test.local`, githubLogin } });
+    await db.profile.create({ data: { id, email: `${id}@test.local`, githubLogin, githubId } });
     created.push(id);
     session.user = { id, email: `${id}@test.local` };
     return { id, githubLogin, use: () => (session.user = { id, email: `${id}@test.local` }) };
@@ -263,7 +266,30 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
     assert.equal(res.status, 409);
     assert.equal(res.error.code, 'github_already_used');
     const row = (await rowOf(b.id))!;
-    assert.deepEqual([row.status, row.githubLogin, row.repoSnapshot], ['draft', null, null]);
+    assert.deepEqual([row.status, row.githubLogin, row.githubId, row.repoSnapshot], ['draft', null, null, null]);
+  });
+
+  test('the same GitHub account is refused after a rename', async () => {
+    const githubId = randomUUID();
+    await account(`before-${githubId.slice(0, 8)}`, githubId);
+    assert.equal((await submit()).status, 200);
+    const b = await account(`after-${githubId.slice(0, 8)}`, githubId);
+    assert.equal((await submit()).error.code, 'github_already_used');
+    assert.equal((await rowOf(b.id))!.status, 'draft');
+  });
+
+  test('a link without the account id cannot submit', async () => {
+    await account(`old-${randomUUID().slice(0, 8)}`, null);
+    assert.equal((await submit()).error.code, 'github_not_linked');
+    assert.equal(calls.length, 0);
+  });
+
+  test('repo checks and submits share an hourly GitHub budget', async () => {
+    const a = await account();
+    const { limitGitHubUse } = await import('@/lib/apply/submissions');
+    for (let i = 0; i < 30; i++) limitGitHubUse(a.id);
+    assert.equal((await submit()).status, 429);
+    assert.equal(calls.length, 0);
   });
 
   test('a new cycle from config allows a new submission', async () => {

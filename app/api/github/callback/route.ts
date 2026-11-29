@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { fetchVerifiedLogin, githubOAuthConfig, STATE_COOKIE, STATE_COOKIE_PATH } from '@/lib/github/oauth';
+import { fetchVerifiedAccount, githubOAuthConfig, STATE_COOKIE, STATE_COOKIE_PATH } from '@/lib/github/oauth';
 import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
@@ -36,9 +36,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const githubLogin = await fetchVerifiedLogin(code, config);
-    // OWNER: github_login is server-set; accounts must not be able to write it.
-    await prisma.profile.update({ where: { id: user.id }, data: { githubLogin } });
+    const account = await fetchVerifiedAccount(code, config);
+    // OWNER: github_login and github_id are server-set; accounts must not write them.
+    await prisma.profile.update({ where: { id: user.id }, data: account });
   } catch (error) {
     logger.warn('github_link_failed', { errorName: error instanceof Error ? error.name : 'UnknownError' });
     return finish('/apply?github=failed');

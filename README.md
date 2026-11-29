@@ -53,7 +53,29 @@ Add these to `.env.local` (and to the host's environment). All three are server-
   ON CONFLICT (id) DO UPDATE SET cycle = excluded.cycle, deadline = excluded.deadline;
   ```
 
-- Re-run `supabase/submissions_rls.sql` after it changes.
+- Re-run `supabase/submissions_rls.sql` after it changes, and `supabase/enable_rls.sql` after any migration that adds a table.
+
+### Settings added by /apply
+
+| Setting | Where | Required for |
+|---|---|---|
+| `GITHUB_TOKEN` | environment, server only | repository checks |
+| `GITHUB_CLIENT_ID` | environment, server only | linking GitHub |
+| `GITHUB_CLIENT_SECRET` | environment, server only | linking GitHub |
+| `SUBMISSION_DEADLINE` | environment, server only | any write |
+| Cycle number | **database**: the `apply_config` row, not an environment variable | any write |
+
+`NEXT_PUBLIC_APP_URL` (already used by sign-in) must be the exact public origin: the GitHub callback is `<NEXT_PUBLIC_APP_URL>/api/github/callback`.
+
+### Database changes and rollback
+
+Migrations `*_add_submissions` and `*_harden_submissions`, then `supabase/submissions_rls.sql`. Apply them before deploying code that uses them.
+
+Rollbacks delete data. Back up first, deploy the previous code, then run one file with
+`npx dotenv -e .env.local -- prisma db execute --file <file> --schema prisma/schema.prisma`:
+
+- `prisma/manual/rollback_harden_submissions.sql`: only the hardening migration.
+- `prisma/manual/rollback_add_submissions.sql`: everything /apply added, including all submissions.
 
 ## Notes
 

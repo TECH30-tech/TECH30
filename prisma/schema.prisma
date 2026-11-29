@@ -43,6 +43,8 @@ model Profile {
   isOwner          Boolean      @default(false) @map("is_owner")
   /// OAuth-verified GitHub login, lowercase. Set server-side only.
   githubLogin      String?      @map("github_login")
+  /// GitHub's numeric account id: unlike the login, it survives a rename.
+  githubId         String?      @map("github_id")
   statusChangedAt  DateTime?    @map("status_changed_at") @db.Timestamptz(6)
   statusChangedBy  String?      @map("status_changed_by") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -226,6 +228,7 @@ model Submission {
   userId         String    @map("user_id") @db.Uuid
   cycle          Int
   githubLogin    String?   @map("github_login")
+  githubId       String?   @map("github_id")
   repoOwner      String?   @map("repo_owner")
   repoName       String?   @map("repo_name")
   repoSnapshot   Json?     @map("repo_snapshot")
@@ -241,6 +244,7 @@ model Submission {
 
   @@unique([userId, cycle])
   @@unique([githubLogin, cycle])
+  @@unique([githubId, cycle])
   @@map("submissions")
 }
 
