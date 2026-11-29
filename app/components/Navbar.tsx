@@ -7,10 +7,9 @@ import gsap from "gsap";
 import { createClient } from "@/lib/supabase/client";
 import { extractInitials } from "../lib/utils";
 import { useNavGlField } from "../hooks/useNavGlField";
-import { GoogleSignIn } from "./GoogleSignIn";
 import { NAV_ITEMS } from "../lib/navItems";
 
-// `minimal` is the home variant: brand and account control only (the channels rail holds the links).
+// `minimal` omits the links on home, where the channels rail holds them.
 export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -164,69 +163,49 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
 
   const isProfile = pathname === "/profile";
 
-  const profileControl = (
-    <div className="t30-nav-prof-wrap" ref={wrapRef}>
-      <button
-        className="t30-nav-prof"
-        aria-label="profile"
-        onClick={() => setDropOpen((v) => !v)}
-      >
-        <span>{initials}</span>
-      </button>
-    </div>
-  );
-
   return (
     <>
-      {minimal ? (
-        <nav className="t30-minnav">
-          <Link className="t30-minnav-brand" href="/">
-            <span className="t30-minnav-dot" aria-hidden="true" />
+      {/* SVG filter defs for noise burst on locked tabs */}
+      {!minimal && (
+        <svg width="0" height="0" aria-hidden style={{ position: "absolute", overflow: "hidden" }}>
+          <defs>
+            <filter id="t30-static" x="-15%" y="-15%" width="130%" height="130%">
+              <feTurbulence
+                ref={turbRef}
+                type="turbulence"
+                baseFrequency="0.55 0.47"
+                numOctaves="3"
+                seed="7"
+                result="turbulence"
+              />
+              <feDisplacementMap
+                ref={dispRef}
+                in="SourceGraphic"
+                in2="turbulence"
+                scale="0"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        </svg>
+      )}
+
+      <nav
+        className="t30-nav"
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
+      >
+        {/* WebGL electromagnetic field — cursor-reactive amber glow */}
+        {!minimal && <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />}
+
+        <div className="t30-nav-left">
+          <Link className="t30-nav-tab t30-brand" href="/">
+            <span className="t30-nav-brandsig" aria-hidden="true" />
             TECH30
           </Link>
-          {isLoggedIn ? profileControl : (
-            <Link className="t30-minnav-signin" href="/login">SIGN IN</Link>
-          )}
-        </nav>
-      ) : (
-        <>
-          {/* SVG filter defs for noise burst on locked tabs */}
-          <svg width="0" height="0" aria-hidden style={{ position: "absolute", overflow: "hidden" }}>
-            <defs>
-              <filter id="t30-static" x="-15%" y="-15%" width="130%" height="130%">
-                <feTurbulence
-                  ref={turbRef}
-                  type="turbulence"
-                  baseFrequency="0.55 0.47"
-                  numOctaves="3"
-                  seed="7"
-                  result="turbulence"
-                />
-                <feDisplacementMap
-                  ref={dispRef}
-                  in="SourceGraphic"
-                  in2="turbulence"
-                  scale="0"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                />
-              </filter>
-            </defs>
-          </svg>
-
-          <nav
-            className="t30-nav"
-            onMouseMove={onMouseMove}
-            onMouseLeave={onMouseLeave}
-          >
-            {/* WebGL electromagnetic field — cursor-reactive amber glow */}
-            <canvas ref={canvasRef} className="t30-nav-canvas" aria-hidden />
-
+          {!minimal && (
             <div className="t30-nav-tabs">
-              <Link className="t30-nav-tab t30-brand t30-active" href="/">
-                <span className="t30-nav-brandsig" />
-                TECH30
-              </Link>
               {NAV_ITEMS.map(({ label, href }) =>
                 href ? (
                   <Link
@@ -239,73 +218,70 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
                 ) : (
                   <button
                     key={label}
+                    type="button"
+                    aria-disabled="true"
                     className="t30-nav-tab t30-locked"
                     onMouseEnter={(e) => startNoiseBurst(e.currentTarget)}
                     onMouseLeave={(e) => stopNoiseBurst(e.currentTarget)}
                   >
-                    {label}<span className="t30-lock" />
+                    {label}
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <rect x="4" y="11" width="16" height="10" rx="1" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
                     <span className="t30-tip">ACCESS LOCKED</span>
                   </button>
                 )
               )}
             </div>
-
-            <div className="t30-nav-right">
-              {profileControl}
-            </div>
-          </nav>
-        </>
-      )}
-
-      {mounted && createPortal(
-        <div ref={dropRef} className={`t30-nav-drop${minimal ? " t30-nav-drop-min" : ""}`} style={{ display: "none" }}>
-          <div className="t30-dd-head">NODE STATUS</div>
-          {isLoggedIn ? (
-            <>
-              <a
-                href="/profile"
-                className={`t30-dd-link${isProfile ? " t30-dd-active" : ""}`}
-                onClick={() => setDropOpen(false)}
-              >
-                View Credential <span>{isProfile ? "●" : "↗"}</span>
-              </a>
-              {isAdmin && (
-                <a
-                  href="/admin"
-                  className="t30-dd-link"
-                  onClick={() => setDropOpen(false)}
-                >
-                  Admin <span>↗</span>
-                </a>
-              )}
-              <button className="t30-dd-lock">
-                Settings <span>LOCKED</span>
-              </button>
-              <button className="t30-dd-lock">
-                Preferences <span>LOCKED</span>
-              </button>
-              <button onClick={handleSignOut}>
-                Sign Out <span>↩</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button className="t30-dd-lock">
-                View Credential <span>LOCKED</span>
-              </button>
-              <GoogleSignIn
-                label="CONTINUE WITH GOOGLE"
-                className="t30-dd-google"
-              />
-              <a
-                href="/login"
-                className="t30-dd-link"
-                onClick={() => setDropOpen(false)}
-              >
-                Sign In <span>→</span>
-              </a>
-            </>
           )}
+        </div>
+
+        <div className="t30-nav-right">
+          {isLoggedIn ? (
+            <div className="t30-nav-prof-wrap" ref={wrapRef}>
+              <button
+                className="t30-nav-prof"
+                aria-label="profile"
+                onClick={() => setDropOpen((v) => !v)}
+              >
+                <span>{initials}</span>
+              </button>
+            </div>
+          ) : (
+            <Link className="t30-nav-signin" href="/login">Sign In</Link>
+          )}
+        </div>
+      </nav>
+
+      {mounted && isLoggedIn && createPortal(
+        <div ref={dropRef} className="t30-nav-drop" style={{ display: "none" }}>
+          <div className="t30-dd-head">NODE STATUS</div>
+          <a
+            href="/profile"
+            className={`t30-dd-link${isProfile ? " t30-dd-active" : ""}`}
+            onClick={() => setDropOpen(false)}
+          >
+            View Credential <span>{isProfile ? "●" : "↗"}</span>
+          </a>
+          {isAdmin && (
+            <a
+              href="/admin"
+              className="t30-dd-link"
+              onClick={() => setDropOpen(false)}
+            >
+              Admin <span>↗</span>
+            </a>
+          )}
+          <button className="t30-dd-lock">
+            Settings <span>LOCKED</span>
+          </button>
+          <button className="t30-dd-lock">
+            Preferences <span>LOCKED</span>
+          </button>
+          <button onClick={handleSignOut}>
+            Sign Out <span>↩</span>
+          </button>
         </div>,
         document.body
       )}
