@@ -24,6 +24,7 @@ const repoBody = (extra: object = {}) => ({
   full_name: 'Acme/Rocket',
   private: false,
   visibility: 'public',
+  fork: false,
   pushed_at: '2026-11-01T10:00:00Z',
   ...extra,
 });
@@ -102,6 +103,7 @@ test('verified, with stats for the linked login', async () => {
   assert.deepEqual(res.data, {
     result: 'verified',
     repo: { owner: 'Acme', name: 'Rocket' },
+    is_fork: false,
     stats: {
       languages: { TypeScript: 900, CSS: 100 },
       contributors: [
@@ -116,6 +118,12 @@ test('verified, with stats for the linked login', async () => {
   });
   assert.ok(calls.some((c) => c.url.includes('author=octocat')));
   assert.ok(calls.every((c) => new Headers(c.init?.headers).get('authorization') === `Bearer ${SECRETS.GITHUB_TOKEN}`));
+});
+
+test('a fork is flagged, not blocked', async () => {
+  github({ repo: () => json(repoBody({ fork: true })) });
+  const { data } = await check();
+  assert.deepEqual([data.result, data.is_fork], ['verified', true]);
 });
 
 test('a single commit has no pagination header', async () => {

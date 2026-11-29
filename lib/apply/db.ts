@@ -12,12 +12,13 @@ export function asAccount<T>(userId: string, run: (tx: Tx) => Promise<T>): Promi
   return prisma.$transaction(
     async (tx) => {
       const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
-      await tx.$queryRaw`SELECT set_config('request.jwt.claims', ${claims}, true)`;
-      await tx.$executeRawUnsafe('SET LOCAL ROLE authenticated');
+      // Both settings last until commit. One statement, one round trip.
+      await tx.$queryRaw`
+        SELECT set_config('request.jwt.claims', ${claims}, true), set_config('role', 'authenticated', true)`;
       return run(tx);
     },
-    // Room for a cold connection and a distant database.
-    { maxWait: 10_000, timeout: 15_000 },
+    // Room for a cold connection and a distant database. maxWait matches pool_timeout.
+    { maxWait: 15_000, timeout: 15_000 },
   );
 }
 

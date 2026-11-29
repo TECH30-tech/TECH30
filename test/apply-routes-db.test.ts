@@ -16,8 +16,6 @@ if (url && !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) {
 
 const CYCLE = 4242;
 const inOneDay = () => new Date(Date.now() + 86_400_000);
-const future = () => inOneDay().toISOString();
-const past = () => new Date(Date.now() - 1_000).toISOString();
 const text = (n: number) => 'a'.repeat(n);
 const form = () => ({ repo_url: 'github.com/acme/rocket', parts: text(200), hardest_problem: text(300) });
 
@@ -25,17 +23,12 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
   // Replaces the harness's fake database before any route loads lib/prisma.
   const db = url ? new PrismaClient({ datasourceUrl: url }) : (null as unknown as PrismaClient);
   (globalThis as unknown as { __prismaClient: unknown }).__prismaClient = db;
-  process.env.SUBMISSION_DEADLINE = future();
 
   const created: string[] = [];
   let previousConfig: { cycle: number; deadline: Date } | null = null;
 
   async function setConfig(deadline: Date, cycle = CYCLE) {
     await db.applyConfig.upsert({ where: { id: true }, update: { cycle, deadline }, create: { cycle, deadline } });
-  }
-  async function setEnv(name: 'SUBMISSION_DEADLINE', value: string | undefined) {
-    const { getEnv } = await import('@/lib/env'); // getEnv caches: change the cached object
-    getEnv()[name] = value;
   }
 
   /** A signed-in account with a linked GitHub login (or none). */
@@ -63,7 +56,7 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
       if (u.pathname.endsWith('/commits')) {
         return u.searchParams.has('author') ? (fake.mine ?? (() => json([{}])))() : json([{}]);
       }
-      return (fake.repo ?? (() => json({ full_name: 'Acme/Rocket', private: false, pushed_at: null })))();
+      return (fake.repo ?? (() => json({ full_name: 'Acme/Rocket', private: false, fork: false, pushed_at: null })))();
     });
   }
 
@@ -94,7 +87,6 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
     clearRepoCache();
     github();
     await setConfig(inOneDay());
-    await setEnv('SUBMISSION_DEADLINE', future());
   });
   after(async () => {
     await db.profile.deleteMany({ where: { id: { in: created } } });
@@ -229,7 +221,7 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
       headers: { 'content-type': 'application/json', origin: ORIGIN },
       body: JSON.stringify({ repo_url: 'github.com/acme/rocket' }),
     }));
-    github({ repo: () => json({ full_name: 'Acme/Rocket', private: true, pushed_at: null }) });
+    github({ repo: () => json({ full_name: 'Acme/Rocket', private: true, fork: false, pushed_at: null }) });
     const res = await submit();
     assert.equal(res.error.code, 'repo_private');
   });
@@ -322,49 +314,44 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
     }
   });
 
-  test('after SUBMISSION_DEADLINE writes are 403 and reading still works', async () => {
-    const a = await account();
-    await put({ parts: 'in time' });
-    await setEnv('SUBMISSION_DEADLINE', past());
-    assert.equal((await put({ parts: 'late' })).status, 403);
-    const res = await submit();
-    assert.deepEqual([res.status, res.error.code], [403, 'applications_closed']);
-    assert.equal(calls.length, 0);
-    const state = await get();
-    assert.deepEqual([state.data.open, state.data.submission.parts], [false, 'in time']);
-    assert.equal((await rowOf(a.id))!.status, 'draft');
-  });
-
-  test('after the database deadline RLS refuses writes, even if the env deadline is later', async () => {
+  test('after the deadline RLS refuses writes, and the account still reads its row', async () => {
     const a = await account();
     await put({ parts: 'in time' });
     await setConfig(new Date(Date.now() - 1_000));
     assert.equal((await put({ parts: 'late' })).error.code, 'applications_closed');
-    assert.equal((await submit()).status, 403);
+    const res = await submit();
+    assert.deepEqual([res.status, res.error.code], [403, 'applications_closed']);
     assert.equal(calls.length, 0);
     assert.equal((await rowOf(a.id))!.parts, 'in time');
     const state = await get();
-    assert.deepEqual([state.data.open, state.data.submission.parts], [false, 'in time']);
+    assert.deepEqual([state.data.open, state.data.submission.parts, state.data.submission.status], [false, 'in time', 'draft']);
 
     await account();
     assert.equal((await put({ parts: 'new and late' })).status, 403);
     assert.equal((await get()).data.submission, null);
   });
 
-  test('a deadline that passes during the GitHub check still blocks the submit', async () => {
-    const a = await account();
-    const { getEnv } = await import('@/lib/env');
-    github({
-      repo: () => {
-        getEnv().SUBMISSION_DEADLINE = past();
-        return json({ full_name: 'Acme/Rocket', private: false, pushed_at: null });
-      },
-    });
-    assert.equal((await submit()).status, 403);
-    assert.equal((await rowOf(a.id))!.status, 'draft');
+  test('a submitted row is still readable after the deadline', async () => {
+    await account();
+    const done = await submit();
+    await setConfig(new Date(Date.now() - 1_000));
+    const state = await get();
+    assert.deepEqual(
+      [state.data.open, state.data.submission.status, state.data.submission.submission_id],
+      [false, 'submitted', done.data.submission.submission_id],
+    );
   });
 
-  test('a database deadline that passes during the GitHub check is refused by RLS', async () => {
+  test('the deadline and cycle come from apply_config alone', async () => {
+    await account();
+    const deadline = new Date(Date.now() + 3_600_000);
+    await setConfig(deadline);
+    const state = await get();
+    assert.deepEqual([state.data.open, state.data.cycle, state.data.deadline], [true, CYCLE, deadline.toISOString()]);
+    assert.equal((await submit()).status, 200);
+  });
+
+  test('a deadline that passes during the GitHub check is refused by RLS', async () => {
     const a = await account();
     // The mock cannot await, so change the deadline while the check is retrying.
     let first = true;
@@ -380,20 +367,24 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
     assert.equal((await rowOf(a.id))!.status, 'draft');
   });
 
-  test('closed without a config row, unconfigured without a usable SUBMISSION_DEADLINE', async () => {
+  test('closed without a config row', async () => {
     await account();
     await db.applyConfig.deleteMany();
     assert.equal((await put({ parts: 'x' })).status, 403);
     assert.equal((await submit()).status, 403);
     assert.deepEqual((await get()).data, { open: false, cycle: null, deadline: null, submission: null });
+  });
 
-    await setConfig(inOneDay());
-    for (const value of [undefined, '', 'tomorrow', '2099-01-01', '2099-01-01T00:00:00']) {
-      await setEnv('SUBMISSION_DEADLINE', value);
-      await account(); // a fresh per-account limit
-      assert.equal((await put({ parts: 'x' })).status, 503, String(value));
-      assert.equal((await submit()).status, 503, String(value));
-      assert.equal((await get()).data.open, false);
+  test('the snapshot records the repository owner and whether it is a fork', async () => {
+    for (const fork of [true, false]) {
+      clearRepoCache();
+      github({ repo: () => json({ full_name: 'Acme/Rocket', private: false, fork, pushed_at: null }) });
+      const a = await account();
+      const res = await submit();
+      assert.equal(res.status, 200, 'a fork is not blocked');
+      const snapshot = (await rowOf(a.id))!.repoSnapshot as { repo_owner: string; is_fork: boolean };
+      assert.deepEqual([snapshot.repo_owner, snapshot.is_fork], ['Acme', fork]);
+      assert.equal(res.data.submission.repo_snapshot.is_fork, fork);
     }
   });
 

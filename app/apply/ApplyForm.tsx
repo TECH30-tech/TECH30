@@ -6,7 +6,16 @@ import { ANSWER_MAX, ANSWER_MIN, answerLength } from "@/lib/apply/limits";
 import type { ApplyState, SubmissionJson } from "@/lib/apply/state";
 import { useAutosave, type SaveStatus } from "./useAutosave";
 import { useRepoCheck, type Check } from "./useRepoCheck";
-import { clockTime, percent, relativeTime, repoKey, topLanguages, type Fields, type Stats } from "./view";
+import {
+  clockTime,
+  isDeliberateConfirm,
+  percent,
+  relativeTime,
+  repoKey,
+  topLanguages,
+  type Fields,
+  type Stats,
+} from "./view";
 
 interface Props {
   state: ApplyState;
@@ -52,7 +61,13 @@ function saveText(status: SaveStatus, savedAt: string | null, inBrowser: boolean
   return inBrowser ? `DRAFT SAVED ${clockTime(savedAt)}` : "DRAFT SAVED";
 }
 
-function Evidence({ stats, inBrowser }: { stats: Stats; inBrowser: boolean }) {
+interface Found {
+  stats: Stats;
+  owner: string;
+  isFork: boolean;
+}
+
+function Evidence({ stats, owner, isFork, inBrowser }: Found & { inBrowser: boolean }) {
   const contributors = stats.contributors.length;
   const items = [
     ["COMMITS", String(stats.total_commits)],
@@ -63,6 +78,12 @@ function Evidence({ stats, inBrowser }: { stats: Stats; inBrowser: boolean }) {
   const share = `${stats.account_commits} / ${stats.total_commits} · ${percent(stats.commit_share)}`;
   return (
     <div className="apply-evidence">
+      {isFork && (
+        <p className="apply-fork">
+          <strong>FORK</strong>
+          <span>{`this repository is a fork owned by ${owner}`}</span>
+        </p>
+      )}
       <dl>
         {items.map(([term, value]) => (
           <div key={term}>
@@ -97,6 +118,9 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
   const [notice, setNotice] = useState(initialNotice);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  // When the first press asked for confirmation; null while not asking.
+  const [armedAt, setArmedAt] = useState<number | null>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
   const confirmation = useRef<HTMLElement>(null);
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
 
@@ -147,6 +171,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
     const next = { ...values, [field]: value };
     setValues(next);
     setSubmitError("");
+    setArmedAt(null);
     autosave.change(next);
     if (field === "repo_url") repo.typed(value);
   }
@@ -161,10 +186,23 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
     }),
   ].filter(Boolean);
   const canSubmit = !readOnly && !submitting && missing.length === 0;
+  const confirming = canSubmit && armedAt !== null;
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  // `at` is the click's own timestamp, in milliseconds.
+  function pressSubmit(at: number) {
     if (!canSubmit) return;
+    if (armedAt === null) return setArmedAt(at);
+    if (!isDeliberateConfirm(armedAt, at)) return;
+    setArmedAt(null);
+    void submit();
+  }
+
+  function cancelSubmit() {
+    setArmedAt(null);
+    submitButton.current?.focus();
+  }
+
+  async function submit() {
     setSubmitting(true);
     setSubmitError("");
     await autosave.stop();
@@ -193,12 +231,30 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
     setSubmitError(message);
   }
 
-  const snapshot = (submission?.repo_snapshot ?? null) as { stats?: Stats } | null;
-  const stats = submitted ? snapshot?.stats : verified && repo.check.phase === "verified" ? repo.check.stats : undefined;
+  const snapshot = (submission?.repo_snapshot ?? null) as {
+    stats?: Stats;
+    repo_owner?: string;
+    is_fork?: boolean;
+  } | null;
+  let found: Found | undefined;
+  if (submitted && snapshot?.stats) {
+    found = { stats: snapshot.stats, owner: snapshot.repo_owner ?? "", isFork: snapshot.is_fork === true };
+  } else if (!submitted && verified && repo.check.phase === "verified") {
+    const { stats, owner, isFork } = repo.check;
+    found = { stats, owner, isFork };
+  }
   const [chip, chipReason] = chipText(repo.check);
 
   return (
-    <form className="apply-column" onSubmit={submit} noValidate>
+    <form
+      className="apply-column"
+      // Nothing submits implicitly: only the confirm button does.
+      onSubmit={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && confirming) cancelSubmit();
+      }}
+      noValidate
+    >
       <header className="apply-header">
         <p className="apply-label">
           {`SUBMISSION // ${state.cycle === null ? "NO OPEN CYCLE" : `CYCLE ${String(state.cycle).padStart(2, "0")}`}`}
@@ -285,7 +341,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               {`// linked as ${githubLogin} · `}<a href="/api/github/link">relink</a>
             </p>
           )}
-          {stats && <Evidence stats={stats} inBrowser={inBrowser} />}
+          {found && <Evidence {...found} inBrowser={inBrowser} />}
         </div>
       </section>
 
@@ -318,15 +374,37 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
       })}
 
       <footer className="apply-footer">
-        <p className="apply-label">{"ONE SUBMISSION PER ACCOUNT // EDITABLE UNTIL DEADLINE"}</p>
+        <p className="apply-label">{"SUBMIT IS FINAL // OPEN UNTIL DEADLINE"}</p>
         {!readOnly && (
-          <button type="submit" className="apply-button" disabled={!canSubmit} aria-describedby="apply-missing">
-            {submitting ? "CHECKING…" : "SUBMIT →"}
-          </button>
+          <div className="apply-actions">
+            {confirming && (
+              <button type="button" className="apply-button apply-button-quiet" onClick={cancelSubmit}>
+                CANCEL
+              </button>
+            )}
+            <button
+              ref={submitButton}
+              type="button"
+              className="apply-button"
+              disabled={!canSubmit}
+              aria-describedby="apply-missing"
+              onClick={(e) => pressSubmit(e.timeStamp)}
+              onKeyDown={(e) => {
+                if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+              }}
+            >
+              {submitting ? "CHECKING…" : confirming ? "CONFIRM · FINAL" : "SUBMIT →"}
+            </button>
+          </div>
         )}
       </footer>
-      <p id="apply-missing" className="apply-help" aria-live="polite">
-        {!readOnly && missing.length > 0 ? `// to submit: ${missing.join(" · ")}` : ""}
+      {/* Announced by screen readers when it changes. */}
+      <p id="apply-missing" className="apply-help" role="status" aria-live="polite">
+        {confirming
+          ? "// submitting is final: you cannot edit afterwards. press confirm, or cancel (escape)."
+          : !readOnly && missing.length > 0
+            ? `// to submit: ${missing.join(" · ")}`
+            : ""}
       </p>
       <p className="apply-error" role="alert" hidden={!submitError}>
         {submitError}

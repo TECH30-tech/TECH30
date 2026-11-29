@@ -30,6 +30,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const user = await getSessionUser();
   if (!user) redirect(SIGN_IN);
 
+  // OWNER: profiles has no RLS policy for accounts.
   const profile = await prisma.profile.findUnique({
     where: { id: user.id },
     select: {

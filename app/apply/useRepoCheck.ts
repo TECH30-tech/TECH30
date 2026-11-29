@@ -7,7 +7,7 @@ const MAX_ATTEMPTS = 6;
 export type Check =
   | { phase: "idle" }
   | { phase: "checking"; key: string; note: string }
-  | { phase: "verified"; key: string; stats: Stats }
+  | { phase: "verified"; key: string; stats: Stats; owner: string; isFork: boolean }
   | { phase: "error"; key: string | null; reason: string; retry: boolean };
 
 const REASONS: Record<string, string> = {
@@ -59,7 +59,9 @@ export function useRepoCheck(handlers: { onUnlinked: () => void; onSignedOut: ()
           continue;
         }
         if (response?.status === 401) return handlerRef.current.onSignedOut();
-        if (data?.result === "verified") return set({ phase: "verified", key, stats: data.stats });
+        if (data?.result === "verified") {
+          return set({ phase: "verified", key, stats: data.stats, owner: data.repo.owner, isFork: data.is_fork });
+        }
         if (data?.result === "rate_limited") {
           return set({ phase: "error", key, retry: true, reason: `GitHub is busy. Try again in ${data.retry_after} s.` });
         }

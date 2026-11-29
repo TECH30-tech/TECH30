@@ -223,11 +223,10 @@ body {
 }
 /* phones: brand and account control share the first row, links wrap beneath */
 @media (max-width: 600px) {
-  /* tighter, so the links stay on two rows and clear the page headings */
-  .t30-nav { padding: 0 20px; row-gap: 0; letter-spacing: 0.08em; }
+  .t30-nav { padding: 0 20px; row-gap: 0; }
   .t30-nav-left { display: contents; }
   .t30-nav-tabs {
-    display: flex; flex-wrap: wrap; column-gap: 8px; order: 1; flex-basis: 100%;
+    display: flex; flex-wrap: wrap; column-gap: 16px; order: 1; flex-basis: 100%;
     padding-bottom: 8px; position: relative; z-index: 1;
   }
   .t30-brand, .t30-nav-right { margin: 8px 0; z-index: 1; }
@@ -640,9 +639,13 @@ body.modal-open main {
 }
 
 /* ===== MOBILE (homepage) ===== */
-@media (max-width: 1099px) {
-  /* Fixed top label: below this width the nav links wrap onto its line */
+@media (max-width: 767px) {
+  /* Top label: long nowrap string clips off narrow screens — hide */
   .t30-label-top { display: none; }
+}
+/* the nav takes two rows here: move the fixed top label below it */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .t30-label-top { top: 96px !important; } /* its default is an inline style */
 }
 
 /* ===== SIGIL EDITOR ===== */

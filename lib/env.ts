@@ -21,8 +21,6 @@ const schema = z
     GITHUB_TOKEN: z.string().optional(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
-    // ISO 8601 with offset. Parsed in lib/apply so a bad value closes /apply only.
-    SUBMISSION_DEADLINE: z.string().optional(),
   })
   .transform((data) => {
     const publishable =

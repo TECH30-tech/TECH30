@@ -2,7 +2,6 @@ import { Prisma } from '@prisma/client';
 import { defineRoute, HttpError, readJson, validate } from '@/lib/http';
 import { asAccount, asOwner } from '@/lib/apply/db';
 import {
-  assertBeforeEnvDeadline,
   BODY_LIMIT,
   limitAccount,
   limitGitHubUse,
@@ -36,7 +35,6 @@ export const POST = defineRoute(
   async ({ request, user, requestId }) => {
     const userId = user!.id;
     limitAccount('apply-submit', userId, { rpm: 5, burst: 3 });
-    assertBeforeEnvDeadline();
     const input = validate(submitSchema, await readJson(request, BODY_LIMIT));
     const fields = { repo: input.repo_url, parts: input.parts, hardestProblem: input.hardest_problem };
 
@@ -58,13 +56,11 @@ export const POST = defineRoute(
       const [code, status, message] = FAILURES[check.result];
       throw new HttpError(code, message, status, 'retry_after' in check ? { retry_after: check.retry_after } : undefined);
     }
-    // GitHub can be slow: the deadline must still be open now.
-    assertBeforeEnvDeadline();
-
     try {
       return await asAccount(userId, async (tx) => {
-        // RLS again, at write time. This also locks the row until commit.
-        const id = await saveDraft(tx, userId, { ...fields, repo: check.repo });
+        // RLS again at write time, so a deadline that passed during the GitHub check
+        // still refuses. This also locks the row until commit.
+        const { id } = await saveDraft(tx, userId, { ...fields, repo: check.repo });
         // OWNER: status, submitted_at, the GitHub account and repo_snapshot are not writable by accounts.
         await asOwner(tx);
         const row = await tx.submission.update({
@@ -79,6 +75,8 @@ export const POST = defineRoute(
               github_login: githubLogin,
               github_id: githubId,
               repo: { owner: check.repo.owner, name: check.repo.name },
+              repo_owner: check.repo.owner,
+              is_fork: check.is_fork,
               stats: check.stats,
             },
           },

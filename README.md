@@ -30,6 +30,21 @@ Open [http://localhost:3000](http://localhost:3000).
 - Email provider disabled in Supabase.
 - Run `supabase/make_admin.sql` by hand to promote the first admin.
 
+## Database connection
+
+`DATABASE_URL` is the Supabase **transaction pooler** (port 6543, with `pgbouncer=true`). `DIRECT_URL` is the direct connection, used by migrations.
+
+The app adds these to `DATABASE_URL` when it does not set them (`lib/db-url.ts`); a value in the URL wins.
+
+| Setting | Value | Why |
+|---|---|---|
+| `connection_limit` | 5 | With 1, queries on one server instance wait for each other and time out (`P2024`) under concurrent load. Keep instances × 5 below the pooler's client limit. |
+| `pool_timeout` | 15 | Seconds a query waits for a free connection. Rides out a cold start. |
+
+**Check production:** if `DATABASE_URL` contains `connection_limit=1`, remove it.
+
+The database user must own the tables or have `BYPASSRLS`, otherwise Row Level Security hides every row from the app.
+
 ## GitHub setup (/apply)
 
 Add these to `.env.local` (and to the host's environment). All three are server-only.
@@ -45,14 +60,14 @@ Add these to `.env.local` (and to the host's environment). All three are server-
 
 ## Applications (/apply)
 
-- `SUBMISSION_DEADLINE`: server-only, ISO 8601 with an offset, for example `2027-01-31T23:59:59+05:30`. Missing or malformed means no writes.
-- The database also needs the cycle and a deadline (read by Row Level Security). Writes are allowed only while **both** deadlines are in the future, so keep them equal:
+- The cycle and the deadline live in one place: the single `apply_config` row. No row means applications are closed.
 
   ```sql
   INSERT INTO apply_config (cycle, deadline) VALUES (1, '2027-01-31 23:59:59+05:30')
   ON CONFLICT (id) DO UPDATE SET cycle = excluded.cycle, deadline = excluded.deadline;
   ```
 
+- Members can create and edit a draft until the deadline. Submitting is final. They can read their own row afterwards.
 - Re-run `supabase/submissions_rls.sql` after it changes, and `supabase/enable_rls.sql` after any migration that adds a table.
 
 ### Settings added by /apply
@@ -62,8 +77,7 @@ Add these to `.env.local` (and to the host's environment). All three are server-
 | `GITHUB_TOKEN` | environment, server only | repository checks |
 | `GITHUB_CLIENT_ID` | environment, server only | linking GitHub |
 | `GITHUB_CLIENT_SECRET` | environment, server only | linking GitHub |
-| `SUBMISSION_DEADLINE` | environment, server only | any write |
-| Cycle number | **database**: the `apply_config` row, not an environment variable | any write |
+| Cycle and deadline | **database**: the `apply_config` row, not environment variables | any write |
 
 `NEXT_PUBLIC_APP_URL` (already used by sign-in) must be the exact public origin: the GitHub callback is `<NEXT_PUBLIC_APP_URL>/api/github/callback`.
 

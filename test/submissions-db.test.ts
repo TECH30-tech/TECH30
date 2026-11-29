@@ -113,6 +113,21 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
       await fails(tx, RLS_DENIED, insert(a));
     }));
 
+  test('an account reads its own rows whatever the cycle or deadline, and nobody else', () =>
+    scenario(async (tx, a, b) => {
+      await run(tx, insert(a, 1));
+      await run(tx, insert(a, 2));
+      await run(tx, insert(b, 1));
+      await setDeadline(tx, '-1 day');
+      await asUser(tx, a);
+      assert.equal(await count(tx, 'true'), 2);
+      assert.equal(await count(tx, `user_id = '${b}'`), 0);
+      await asOwner(tx);
+      await run(tx, 'DELETE FROM apply_config');
+      await asUser(tx, a);
+      assert.equal(await count(tx, 'true'), 2);
+    }));
+
   test('writes after the deadline fail', () =>
     scenario(async (tx, a, b) => {
       await asUser(tx, a);
@@ -121,7 +136,7 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
       await setDeadline(tx, '-1 second');
       await asUser(tx, a);
       assert.equal(await run(tx, `UPDATE submissions SET parts = 'late'`), 0);
-      assert.equal(await count(tx, 'true'), 0);
+      assert.equal(await count(tx, `user_id = '${a}'`), 1, 'still readable after the deadline');
       await asOwner(tx);
       assert.equal(await count(tx, `user_id = '${a}' AND parts = 'mine'`), 1);
       await asUser(tx, b);
@@ -227,6 +242,22 @@ describe('submissions database rules', { skip: url ? false : 'APPLY_TEST_DATABAS
         await fails(tx, RLS_DENIED, `UPDATE profiles SET github_login = 'stolen' WHERE id = '${a}'`);
         await asOwner(tx);
       }
+    }));
+
+  test('no table forces RLS, and only the /apply tables have policies', () =>
+    scenario(async (tx) => {
+      const forced = await tx.$queryRaw<unknown[]>`
+        SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relforcerowsecurity`;
+      assert.deepEqual(forced, []);
+      const policies = await tx.$queryRaw<{ name: string }[]>`
+        SELECT (tablename || '.' || policyname) AS name FROM pg_policies WHERE schemaname = 'public' ORDER BY 1`;
+      assert.deepEqual(policies.map((p) => p.name), [
+        'apply_config.apply_config_read',
+        'submissions.submissions_insert_own',
+        'submissions.submissions_select_own',
+        'submissions.submissions_update_own',
+      ]);
     }));
 
   test('updated_at is maintained by the database', () =>

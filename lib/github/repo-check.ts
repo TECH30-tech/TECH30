@@ -16,6 +16,8 @@ export type RepoCheck =
   | {
       result: 'verified';
       repo: RepoRef;
+      /** A fork of another repository. Shown to reviewers; never blocked. */
+      is_fork: boolean;
       stats: {
         languages: Record<string, number>;
         contributors: { login: string; commits: number }[];
@@ -44,6 +46,7 @@ class RateLimited extends Error {
 const repoSchema = z.object({
   full_name: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/),
   private: z.boolean(),
+  fork: z.boolean(),
   visibility: z.string().optional(),
   pushed_at: z.string().nullable(),
 });
@@ -180,6 +183,7 @@ export async function checkRepo(
     return {
       result: 'verified',
       repo: { owner, name },
+      is_fork: info.data.fork,
       stats: {
         languages: languages.data ?? {},
         contributors: stats.data ?? [],

@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getEnv } from '@/lib/env';
 
-const PROTECTED_PREFIXES = ['/profile', '/onboarding', '/apply'];
+const PROTECTED_PREFIXES = ['/profile', '/onboarding'];
 
 interface CookieToSet {
   name: string;

@@ -76,5 +76,12 @@ export function relativeTime(iso: string | null, now = Date.now()): string {
   return 'just now';
 }
 
+/**
+ * Whether a press on "CONFIRM · FINAL" counts. A double click or a held key
+ * arrives within a moment of the first press, and must not submit.
+ */
+export const CONFIRM_DELAY_MS = 600;
+export const isDeliberateConfirm = (armedAt: number, now: number) => now - armedAt >= CONFIRM_DELAY_MS;
+
 export const clockTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

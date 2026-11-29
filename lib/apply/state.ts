@@ -1,33 +1,35 @@
 // The account's own view of the current cycle, for GET /api/apply/draft and the /apply page.
-import { asAccount, asOwner } from '@/lib/apply/db';
-import { envDeadline, readWindow, toSubmissionJson } from '@/lib/apply/submissions';
+import { Prisma, type Submission } from '@prisma/client';
+import { asAccount } from '@/lib/apply/db';
+import { SUBMISSION_COLUMNS, toSubmissionJson, type Window } from '@/lib/apply/submissions';
 
 export type SubmissionJson = ReturnType<typeof toSubmissionJson>;
 
 export interface ApplyState {
-  /** Writes are allowed now: both deadlines are in the future. */
+  /** The deadline is in the future: writes are allowed. */
   open: boolean;
   cycle: number | null;
   deadline: string | null;
   submission: SubmissionJson | null;
 }
 
+// The cycle comes back under another name because the row has its own "cycle".
+type Row = Omit<Window, 'cycle'> & { windowCycle: number } & (Submission | { id: null });
+
 export function readApplyState(userId: string): Promise<ApplyState> {
   return asAccount(userId, async (tx) => {
-    const window = await readWindow(tx);
-    if (!window) return { open: false, cycle: null, deadline: null, submission: null };
+    // One statement: the open cycle, and the account's row for it if there is one.
+    const [found] = await tx.$queryRaw<Row[]>(Prisma.sql`
+      SELECT c.cycle AS "windowCycle", c.deadline, now() < c.deadline AS open, ${SUBMISSION_COLUMNS}
+      FROM apply_config c
+      LEFT JOIN submissions s ON s.cycle = c.cycle AND s.user_id = ${userId}::uuid`);
+    if (!found) return { open: false, cycle: null, deadline: null, submission: null };
 
-    // OWNER: the select policy hides the account's own row after the database deadline.
-    if (!window.open) await asOwner(tx);
-    const row = await tx.submission.findUnique({ where: { userId_cycle: { userId, cycle: window.cycle } } });
-
-    const env = envDeadline();
-    const deadline = env && env < window.deadline ? env : window.deadline;
     return {
-      open: window.open && env !== null && Date.now() < env.getTime(),
-      cycle: window.cycle,
-      deadline: deadline.toISOString(),
-      submission: row && toSubmissionJson(row),
+      open: found.open,
+      cycle: found.windowCycle,
+      deadline: found.deadline.toISOString(),
+      submission: found.id === null ? null : toSubmissionJson(found),
     };
   });
 }

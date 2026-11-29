@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changedFields, identityLine, percent, relativeTime, repoKey, topLanguages } from '@/app/apply/view';
+import {
+  changedFields,
+  identityLine,
+  isDeliberateConfirm,
+  percent,
+  relativeTime,
+  repoKey,
+  topLanguages,
+} from '@/app/apply/view';
 
 const saved = { repo_url: 'https://github.com/a/b', parts: 'p', hardest_problem: 'h' };
 
@@ -31,4 +39,10 @@ test('evidence formatting', () => {
   assert.equal(relativeTime('2026-11-27T12:00:00Z', now), '2 days ago');
   assert.equal(relativeTime('2026-11-29T11:59:40Z', now), 'just now');
   assert.equal(relativeTime(null, now), '—');
+});
+
+test('a double click or held key does not confirm a submit', () => {
+  assert.equal(isDeliberateConfirm(1_000, 1_000), false);
+  assert.equal(isDeliberateConfirm(1_000, 1_599), false);
+  assert.equal(isDeliberateConfirm(1_000, 1_600), true);
 });

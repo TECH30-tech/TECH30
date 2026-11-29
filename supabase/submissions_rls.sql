@@ -1,9 +1,9 @@
 -- /apply: grants and RLS policies. Run after the add_submissions migration.
 -- Idempotent: safe to re-run.
 --
--- A signed-in account can select, insert and update only its own row, and only
--- while apply_config says that row's cycle is open. A submitted row cannot be
--- changed by the account. No delete.
+-- A signed-in account can read its own rows at any time. It can create and edit
+-- its draft only while apply_config says that row's cycle is open. A submitted
+-- row cannot be changed by the account. No delete.
 --
 -- IMPORTANT: these rules bind the `authenticated` role only. The app switches to
 -- it with asAccount() (lib/apply/db.ts). Any other Prisma query runs as the table
@@ -38,10 +38,7 @@ CREATE POLICY apply_config_read ON public.apply_config
 DROP POLICY IF EXISTS submissions_select_own ON public.submissions;
 CREATE POLICY submissions_select_own ON public.submissions
   FOR SELECT TO authenticated
-  USING (
-    user_id = (SELECT auth.uid())
-    AND EXISTS (SELECT 1 FROM public.apply_config c WHERE c.cycle = submissions.cycle AND now() < c.deadline)
-  );
+  USING (user_id = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS submissions_insert_own ON public.submissions;
 CREATE POLICY submissions_insert_own ON public.submissions
