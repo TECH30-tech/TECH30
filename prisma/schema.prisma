@@ -38,6 +38,7 @@ model Profile {
   bio              String?
   links            String[]     @default([])
   customSigil      Boolean[]    @default([]) @map("custom_sigil")
+  resumeUrl        String?      @map("resume_url")
   status           MemberStatus @default(probationary)
   isAdmin          Boolean      @default(false) @map("is_admin")
   isOwner          Boolean      @default(false) @map("is_owner")

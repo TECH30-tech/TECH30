@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "@/lib/constants";
 import { FaintBackdrop } from "@/app/components/FaintBackdrop";
 import CopyLink from "./CopyLink";
+import { ResumeLink } from "@/app/components/ResumeLink";
+import { safeResumeUrl } from "@/lib/resume-link";
 import { ProfileShell } from "./ProfileShell";
 
 const MEMBER_ID_RE = /^(T30|SLZ)-(\d{6}-[A-Z0-9]{5}|[A-Z0-9]{4}-\d{4})$/i;
@@ -30,6 +32,7 @@ const getPublicProfile = cache((id: string) =>
       year: true,
       role: true,
       links: true,
+      resumeUrl: true,
       avatarUrl: true,
       memberId: true,
       status: true,
@@ -179,10 +182,18 @@ export default async function PublicProfilePage({ params }: Props) {
                   lineHeight: 1.7,
                   color: "rgba(233,231,224,0.65)",
                   whiteSpace: "pre-line",
+                  overflowWrap: "anywhere",
                 }}
               >
                 {profile.bio}
               </p>
+            </>
+          )}
+
+          {safeResumeUrl(profile.resumeUrl) && (
+            <>
+              <div className="t30-c-div" />
+              <ResumeLink url={profile.resumeUrl} />
             </>
           )}
 

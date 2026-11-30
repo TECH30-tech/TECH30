@@ -6,7 +6,12 @@ import { formatIssuedDate } from "../lib/utils";
 import { drawCard } from "../lib/canvas";
 import { BRAND_DOMAIN, BRAND_HANDLE_PREFIX } from "../lib/constants";
 import { Navbar } from "../components/Navbar";
+import { SigilAvatar } from "../components/SigilAvatar";
 import { SigilEditor } from "./SigilEditor";
+import { EditDrawer, YEAR_OPTS, type FormState } from "./EditDrawer";
+import { SummaryText } from "./SummaryText";
+import { ResumeLink } from "../components/ResumeLink";
+import { resumeUrlError, safeResumeUrl } from "@/lib/resume-link";
 import type { ProfileJson } from "@/lib/profile";
 import "./profile.css";
 
@@ -33,23 +38,24 @@ const SAMPLE: Member = {
   issued: Date.now(),
 };
 
-const BRANCH_OPTS = ["CSE", "IT", "ECE", "EEE", "MECH", "CIVIL", "DESIGN", "OTHER"];
-const YEAR_OPTS = ["1ST", "2ND", "3RD", "4TH", "ALUMNI"];
-const ROLE_OPTS = [
-  "WEB DEV", "ANDROID", "CYBERSEC", "UI/UX", "ML/AI", "GAME DEV", "CLOUD", "OTHER",
-];
-
-interface FormState {
-  name: string;
-  headline: string;
-  bio: string;
-  branch: string;
-  year: string;
-  role: string;
-  links: string[];
-}
-
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+const EMPTY_FORM: FormState = {
+  name: "", headline: "", bio: "", branch: "", year: "", role: "", links: [], resumeUrl: "",
+};
+
+function toForm(p: ProfileJson): FormState {
+  return {
+    name: p.name || "",
+    headline: p.headline || "",
+    bio: p.bio || "",
+    branch: p.branch || "",
+    year: p.year && p.year >= 1 && p.year <= 4 ? YEAR_OPTS[p.year - 1] : "",
+    role: p.role || "",
+    links: p.links || [],
+    resumeUrl: p.resume_url || "",
+  };
+}
 
 function Skel({ w, h }: { w: string; h: string }) {
   return <span className="t30-skel" style={{ width: w, height: h }} />;
@@ -69,6 +75,7 @@ export default function ProfileClient({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const hashSigilRef = useRef<boolean[]>([]);
+  const customizeRef = useRef<HTMLButtonElement>(null);
   const [member, setMember] = useState<Member>(SAMPLE);
   const [idData, setIdData] = useState({ memberId: "", handle: "", cohort: 0, hash: 0 });
   const [sigilCells, setSigilCells] = useState<boolean[]>([]);
@@ -78,30 +85,15 @@ export default function ProfileClient({
   const [copyLabel, setCopyLabel] = useState("⧉");
   const [dlLabel, setDlLabel] = useState("PNG ↓");
   const [dlScramKey, setDlScramKey] = useState(0);
-  const [copyScramKey, setCopyScramKey] = useState(0);
-  const [sigilScramKey, setSigilScramKey] = useState(0);
-  const [returnScramKey, setReturnScramKey] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
 
-  const [form, setForm] = useState<FormState>({
-    name: "",
-    headline: "",
-    bio: "",
-    branch: "",
-    year: "",
-    role: "",
-    links: [],
-  });
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [savedForm, setSavedForm] = useState<FormState>(EMPTY_FORM);
+  const [editing, setEditing] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hasLoadedForm, setHasLoadedForm] = useState(false);
-  const skipHydrationSaveRef = useRef(true);
   const [memberStatus, setMemberStatus] = useState<string>("");
-  const scrambledDl = useScramble("Download Credential", dlScramKey, 280);
-  const scrambledCopy = useScramble("Copy Handle", copyScramKey, 260);
-  const scrambledSigil = useScramble("Customize Sigil", sigilScramKey, 260);
-  const scrambledReturn = useScramble("Return to Transmission", returnScramKey, 300);
+  const scrambledDl = useScramble("Download Member Card", dlScramKey, 280);
 
   useEffect(() => {
     async function load() {
@@ -137,21 +129,9 @@ export default function ProfileClient({
 
         setIdData({ memberId, handle, cohort, hash: H });
 
-        const yearOpt =
-          profile.year && profile.year >= 1 && profile.year <= 4
-            ? YEAR_OPTS[profile.year - 1]
-            : "";
-
-        setForm({
-          name: profile.name || "",
-          headline: profile.headline || "",
-          bio: profile.bio || "",
-          branch: profile.branch || "",
-          year: yearOpt,
-          role: profile.role || "",
-          links: profile.links || [],
-        });
-        setHasLoadedForm(true);
+        const initial = toForm(profile);
+        setForm(initial);
+        setSavedForm(initial);
 
         // sigil (5x5 mirrored from hash)
         const cells: boolean[] = [];
@@ -184,13 +164,22 @@ export default function ProfileClient({
     load();
   }, []);
 
+  // Resolves to the saved values, or null if nothing was saved.
   async function saveProfile(override?: Partial<FormState & { customSigil?: boolean[] }>) {
     const base = { ...form, ...override };
     const name = base.name.trim();
     if (name.length < 2) {
       setSaveError("Name is required");
       setSaveState("error");
-      return;
+      return null;
+    }
+
+    const resumeUrl = base.resumeUrl.trim();
+    const resumeError = resumeUrl ? resumeUrlError(resumeUrl) : null;
+    if (resumeError) {
+      setSaveError(resumeError);
+      setSaveState("error");
+      return null;
     }
 
     const yearNum = base.year && base.year !== "ALUMNI" ? parseInt(base.year, 10) || null : null;
@@ -207,6 +196,7 @@ export default function ProfileClient({
     else payload.role = null;
     if (base.links !== undefined) payload.links = base.links.map((l) => l.trim()).filter(Boolean);
     if (override?.customSigil !== undefined) payload.custom_sigil = override.customSigil;
+    payload.resume_url = resumeUrl || null;
 
     setSaveState("saving");
     setSaveError("");
@@ -242,30 +232,55 @@ export default function ProfileClient({
           p.custom_sigil?.length === 25 ? p.custom_sigil : hashSigilRef.current
         );
       }
+      const saved = p ? toForm(p) : base;
+      setSavedForm(saved);
       setSaveState("saved");
       setTimeout(() => setSaveState((s) => (s === "saved" ? "idle" : s)), 1500);
+      return saved;
     } catch (err) {
       setSaveState("error");
       setSaveError(err instanceof Error ? err.message : "Save failed");
+      return null;
     }
   }
 
+  const dirty = editing && JSON.stringify(form) !== JSON.stringify(savedForm);
+  const saving = saveState === "saving";
+
+  // Covers reload, tab close and the plain <a> back link.
   useEffect(() => {
-    if (!hasLoadedForm) return;
-    // The first run is the form being filled from the server; nothing to save.
-    if (skipHydrationSaveRef.current) {
-      skipHydrationSaveRef.current = false;
-      return;
-    }
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      saveTimeoutRef.current = null;
-      saveProfile();
-    }, 1000);
-    return () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    };
-  }, [form]);
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const wasEditingRef = useRef(false);
+  useEffect(() => {
+    if (!editing && wasEditingRef.current) customizeRef.current?.focus();
+    wasEditingRef.current = editing;
+  }, [editing]);
+
+  function startEditing() {
+    setForm(savedForm);
+    setSaveState("idle");
+    setEditing(true);
+  }
+
+  function stopEditing(values: FormState) {
+    setForm(values);
+    setEditing(false);
+  }
+
+  function discardChanges() {
+    setSaveState("idle");
+    stopEditing(savedForm);
+  }
+
+  async function handleSave() {
+    const saved = await saveProfile();
+    if (saved) stopEditing(saved);
+  }
 
   async function downloadCard() {
     const canvas = canvasRef.current;
@@ -341,22 +356,23 @@ export default function ProfileClient({
 
   return (
     <>
+      {/* inert while the edit drawer is open */}
+      <div inert={editing}>
       <Navbar isAdmin={isAdmin} />
 
       <main className="profile-page">
         <div className="profile-container">
-          <header className="profile-header t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
-            <div>
-              <div className="t30-ro-kick">// CREDENTIAL ISSUED</div>
-              <div className="t30-ro-head profile-head">YOU&apos;RE ON<br />THE <span className="profile-accent">SIGNAL</span></div>
-            </div>
-            <div className="t30-ro-sub profile-sub">
-              Your node is live. The platform is still being built — most channels remain dark.
-              Keep this credential; it&apos;s how the network will know you first.
-            </div>
-          </header>
-
           <div className="profile-content">
+            <div className="profile-intro t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
+              <a className="profile-back" href="/">← TRANSMISSION</a>
+              <header className="profile-header">
+                <h1 className="profile-head">YOU&apos;RE <span className="profile-accent">IN.</span></h1>
+                <p className="profile-sub">
+                  <span className="profile-accent" aria-hidden>●</span> Node live. Most channels are still locked; they open in sequence.
+                </p>
+              </header>
+            </div>
+
             <div className="profile-card-col">
               {/* membership card */}
               <div className="t30-card profile-card t30-reveal" ref={cardRef} style={{ "--d": "0.05s" } as React.CSSProperties} onMouseMove={handleCardMove} onMouseLeave={handleCardLeave}>
@@ -403,155 +419,87 @@ export default function ProfileClient({
                   <span>{BRAND_DOMAIN.toUpperCase()}</span><span>DO NOT DUPLICATE</span>
                 </div>
               </div>
+
+              <div className="t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
+                <button className="t30-btn t30-primary profile-download" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
+                  <span>{scrambledDl}</span> <span className="t30-x">{dlLabel}</span>
+                </button>
+              </div>
             </div>
 
-            {/* readout panel */}
+            {/* readout panel: saved values only, nothing editable */}
             <div className="profile-details t30-reveal" style={{ "--d": "0.18s" } as React.CSSProperties}>
-              <div className="t30-ro-list">
-                <div className="t30-ro-row"><span className="t30-k">Status</span><span className="t30-v">{memberStatus ? memberStatus.toUpperCase() : "—"}</span></div>
-                <div className="t30-ro-row"><span className="t30-k">Member ID</span><span className="t30-v">{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="90px" h="13px" />}</span></div>
-                <div className="t30-ro-row"><span className="t30-k">Handle</span><span className="t30-v t30-cool">{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="120px" h="13px" />}</span></div>
-                <div className="t30-ro-row"><span className="t30-k">Cohort</span><span className="t30-v">{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="26px" h="13px" />}</span></div>
-              </div>
-              <div className="t30-edit-section">
-                <div className="t30-ro-kick" style={{ marginTop: 18 }}>// EDIT NODE</div>
+              <dl className="profile-status">
+                <div className="profile-tile"><dt>Status</dt><dd className="profile-status-value">{memberStatus ? memberStatus.toUpperCase() : "—"}</dd></div>
+                <div className="profile-tile"><dt>Cohort</dt><dd>{loaded ? <Val>{idData.cohort || "—"}</Val> : <Skel w="40px" h="22px" />}</dd></div>
+                <div className="profile-tile profile-member"><dt>Member ID</dt><dd>{loaded ? <Val>{idData.memberId || "—"}</Val> : <Skel w="150px" h="22px" />}</dd></div>
+                <div className="profile-tile profile-handle">
+                  <div>
+                    <dt>Handle</dt>
+                    <dd>{loaded ? <Val>{idData.handle || "—"}</Val> : <Skel w="200px" h="18px" />}</dd>
+                  </div>
+                  <dd className="profile-copy-cell">
+                    <button type="button" className="profile-copy" onClick={copyHandle} aria-label="Copy handle">{copyLabel}</button>
+                    <span className="profile-sr" aria-live="polite">{copyLabel === "COPIED" ? "COPIED" : ""}</span>
+                  </dd>
+                </div>
+              </dl>
 
-                <div className="t30-enroll-field">
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="NAME"
-                  />
+              <section className="profile-node">
+                <div className="profile-node-head">
+                  <h2 className="t30-ro-kick">{"// SUMMARY"}</h2>
+                  <button type="button" className="t30-btn profile-btn profile-customize" ref={customizeRef} onClick={startEditing}>
+                    <span>Customize</span>
+                  </button>
                 </div>
-                <div className="t30-enroll-field">
-                  <input
-                    type="text"
-                    value={form.headline}
-                    onChange={(e) => setForm((f) => ({ ...f, headline: e.target.value }))}
-                    placeholder="HEADLINE"
-                  />
-                </div>
-                <div className="t30-enroll-field">
-                  <textarea
-                    value={form.bio}
-                    onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
-                    placeholder="BIO"
-                    rows={3}
-                  />
-                </div>
-
-                <div style={{ marginBottom: 10 }}>
-                  <div className="t30-edit-chip-label">BRANCH</div>
-                  <div className="t30-enroll-chips">
-                    {BRANCH_OPTS.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        className={`t30-enroll-chip${form.branch === opt ? " t30-sel" : ""}`}
-                        onClick={() => setForm((f) => ({ ...f, branch: f.branch === opt ? "" : opt }))}
-                      >
-                        {opt}
-                      </button>
-                    ))}
+                <div className="profile-identity">
+                  <SigilAvatar cells={sigilCells} />
+                  <div>
+                    <div className="profile-name">{savedForm.name || "—"}</div>
+                    <div className={`profile-headline${savedForm.headline ? "" : " profile-muted"}`}>{savedForm.headline || "No headline yet"}</div>
                   </div>
                 </div>
-                <div style={{ marginBottom: 10 }}>
-                  <div className="t30-edit-chip-label">YEAR</div>
-                  <div className="t30-enroll-chips">
-                    {YEAR_OPTS.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        className={`t30-enroll-chip${form.year === opt ? " t30-sel" : ""}`}
-                        onClick={() => setForm((f) => ({ ...f, year: f.year === opt ? "" : opt }))}
-                      >
-                        {opt}
-                      </button>
+                {savedForm.bio ? (
+                  <SummaryText key={savedForm.bio} text={savedForm.bio} />
+                ) : (
+                  <p className="profile-empty">Add a professional summary. Use Customize to write one.</p>
+                )}
+                <div className="profile-node-foot">
+                  <div className="profile-tags">
+                    {(["branch", "year", "role"] as const).map((key) => (
+                      <span key={key}><span className="profile-label">{key.toUpperCase()}</span> {savedForm[key] || "—"}</span>
                     ))}
                   </div>
-                </div>
-                <div style={{ marginBottom: 14 }}>
-                  <div className="t30-edit-chip-label">ROLE</div>
-                  <div className="t30-enroll-chips">
-                    {ROLE_OPTS.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        className={`t30-enroll-chip${form.role === opt ? " t30-sel" : ""}`}
-                        onClick={() => setForm((f) => ({ ...f, role: f.role === opt ? "" : opt }))}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="t30-edit-links">
-                  <div className="t30-edit-chip-label">LINKS</div>
-                  {form.links.map((link, i) => (
-                    <div key={i} className="t30-edit-link-row">
-                      <input
-                        type="url"
-                        value={link}
-                        onChange={(e) => {
-                          const links = [...form.links];
-                          links[i] = e.target.value;
-                          setForm((f) => ({ ...f, links }));
-                        }}
-                        placeholder="https://"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setForm((f) => ({ ...f, links: f.links.filter((_, idx) => idx !== i) }))}
-                        aria-label="remove link"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                  {form.links.length < 3 && (
-                    <button
-                      type="button"
-                      className="t30-edit-add"
-                      onClick={() => setForm((f) => ({ ...f, links: [...f.links, ""] }))}
-                    >
-                      + ADD LINK
-                    </button>
+                  {safeResumeUrl(savedForm.resumeUrl) ? (
+                    <ResumeLink url={savedForm.resumeUrl} />
+                  ) : (
+                    <span className="profile-no-resume">No resume linked</span>
                   )}
                 </div>
-
-                <div className={`t30-save-status${saveState === "error" ? " t30-err" : ""}`}>
-                  {saveState === "saving" && "SAVING…"}
-                  {saveState === "saved" && "SAVED"}
-                  {saveState === "error" && (saveError || "SAVE FAILED")}
-                </div>
-              </div>
-
-              <div>
-                <div className="t30-ro-actions">
-                  <button className="t30-btn t30-primary" onClick={downloadCard} onMouseEnter={() => setDlScramKey((k) => k + 1)}>
-                    <span>{scrambledDl}</span> <span className="t30-x">{dlLabel}</span>
-                  </button>
-                  <button className="t30-btn" onClick={copyHandle} onMouseEnter={() => setCopyScramKey((k) => k + 1)}>
-                    <span>{scrambledCopy}</span> <span className="t30-x">{copyLabel}</span>
-                  </button>
-                  <button className="t30-btn" onClick={() => setEditorOpen(true)} onMouseEnter={() => setSigilScramKey((k) => k + 1)}>
-                    <span>{scrambledSigil}</span> <span className="t30-x">◈</span>
-                  </button>
-                  <a className="t30-btn" href="/" onMouseEnter={() => setReturnScramKey((k) => k + 1)}>
-                    <span>{scrambledReturn}</span> <span className="t30-x">←</span>
-                  </a>
-                </div>
-                <div className="t30-ro-note">
-                  <span className="t30-lk">GLOBAL L. · HALL OF FAME · COMMUNITY · TECH30 · GAMES</span><br />
-                  — channels locked. unlocking in sequence.
-                </div>
-              </div>
+                {saveState === "error" && !editing && (
+                  <div className="profile-muted profile-err" role="alert">{saveError || "SAVE FAILED"}</div>
+                )}
+              </section>
             </div>
           </div>
         </div>
       </main>
+      </div>
+
+      {editing && (
+        <EditDrawer
+          form={form}
+          onChange={setForm}
+          dirty={dirty}
+          saving={saving}
+          error={saveState === "error" ? saveError || "Save failed" : ""}
+          sigilCells={sigilCells}
+          covered={editorOpen}
+          onChangeSigil={() => setEditorOpen(true)}
+          onSave={handleSave}
+          onClose={discardChanges}
+        />
+      )}
 
       <canvas ref={canvasRef} width={760} height={1080} style={{ display: "none" }} />
 
@@ -560,7 +508,8 @@ export default function ProfileClient({
         defaultSigil={hashSigilRef.current}
         onSave={(newSigil) => {
           setSigilCells(newSigil);
-          saveProfile({ customSigil: newSigil });
+          // Saved values only: unsaved field edits stay unsaved.
+          saveProfile({ ...savedForm, customSigil: newSigil });
           setEditorOpen(false);
         }}
         onClose={() => setEditorOpen(false)}

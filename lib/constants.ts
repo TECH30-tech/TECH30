@@ -2,6 +2,9 @@
 export const BRAND_DOMAIN = process.env.NEXT_PUBLIC_BRAND_DOMAIN || 'tech30.in';
 export const BRAND_HANDLE_PREFIX = `${BRAND_DOMAIN}/v/`;
 
+// Professional summary (the `bio` field). Checked by the form and the API.
+export const SUMMARY_MAX = 600;
+
 export const PRODUCTS = [
   {
     id: 'kiit-hub',

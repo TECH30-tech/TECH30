@@ -65,6 +65,7 @@ export const PATCH = defineRoute(
     if (input.bio !== undefined) data.bio = input.bio;
     if (input.links !== undefined) data.links = input.links;
     if (input.custom_sigil !== undefined) data.customSigil = input.custom_sigil;
+    if (input.resume_url !== undefined) data.resumeUrl = input.resume_url;
 
     const updated = await prisma.profile.update({
       where: { id: user!.id },
