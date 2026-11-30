@@ -47,3 +47,18 @@ test('profile links must be https', () => {
     assert.equal(result.success, false, `expected ${bad} to be rejected`);
   }
 });
+
+test('professional summary accepts 600 characters after trimming', () => {
+  const result = profileSchema.safeParse({ bio: `  ${'a'.repeat(600)}  ` });
+  assert.equal(result.success, true);
+  assert.equal(result.data!.bio!.length, 600);
+});
+
+test('professional summary rejects 601 characters', () => {
+  const result = profileSchema.safeParse({ bio: 'a'.repeat(601) });
+  assert.equal(result.success, false);
+  assert.equal(
+    result.error!.issues[0].message,
+    'Professional summary must be 600 characters or fewer'
+  );
+});

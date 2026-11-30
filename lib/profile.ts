@@ -17,6 +17,7 @@ export function toProfileJson(p: Profile) {
     bio: p.bio,
     links: p.links,
     custom_sigil: p.customSigil,
+    resume_url: p.resumeUrl,
     status: p.status,
     is_admin: p.isAdmin,
     created_at: p.createdAt.toISOString(),
