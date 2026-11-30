@@ -115,7 +115,9 @@ export async function GET(request: NextRequest) {
 
   const needsOnboarding =
     !profile.name || !profile.branch || !profile.year || !profile.role;
-  const destination = needsOnboarding ? '/onboarding' : next;
+  // Anyone may apply, so a sign-in started from /apply goes straight back there.
+  const toApply = next === '/apply' || next.startsWith('/apply?');
+  const destination = needsOnboarding && !toApply ? '/onboarding' : next;
 
   return redirectTo(origin, destination);
 }

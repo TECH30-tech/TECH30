@@ -4,6 +4,8 @@
 interface Bucket {
   tokens: number;
   updatedAt: number;
+  // When the bucket is full again, so forgetting it changes nothing.
+  fullAt: number;
 }
 
 const buckets = new Map<string, Bucket>();
@@ -38,17 +40,18 @@ export function rateLimit(key: string, { rpm, burst }: RateLimitOptions): RateLi
     const oldestKey = buckets.keys().next().value as string | undefined;
     if (oldestKey) buckets.delete(oldestKey);
   }
-  const bucket: Bucket = existing ?? { tokens: capacity, updatedAt: now };
+  const bucket = existing ?? { tokens: capacity, updatedAt: now };
+  const fullAt = (tokens: number) => now + (capacity - tokens) / refillPerMs;
   const elapsed = now - bucket.updatedAt;
   const refilled = Math.min(capacity, bucket.tokens + elapsed * refillPerMs);
 
   if (refilled < 1) {
     const resetMs = Math.ceil((1 - refilled) / refillPerMs);
-    buckets.set(key, { tokens: refilled, updatedAt: now });
+    buckets.set(key, { tokens: refilled, updatedAt: now, fullAt: fullAt(refilled) });
     return { allowed: false, remaining: 0, resetMs };
   }
 
-  const next: Bucket = { tokens: refilled - 1, updatedAt: now };
+  const next: Bucket = { tokens: refilled - 1, updatedAt: now, fullAt: fullAt(refilled - 1) };
   buckets.set(key, next);
   return {
     allowed: true,
@@ -57,13 +60,14 @@ export function rateLimit(key: string, { rpm, burst }: RateLimitOptions): RateLi
   };
 }
 
+/** Drops buckets that have refilled. A slow limit is not reset by going quiet. */
+export function sweepBuckets(now = Date.now()) {
+  for (const [k, v] of buckets) {
+    if (v.fullAt <= now) buckets.delete(k);
+  }
+}
+
 // Periodic GC so the map doesn't grow unbounded for one-off IPs.
 if (typeof setInterval !== 'undefined') {
-  const FIVE_MIN = 5 * 60_000;
-  setInterval(() => {
-    const cutoff = Date.now() - FIVE_MIN;
-    for (const [k, v] of buckets) {
-      if (v.updatedAt < cutoff) buckets.delete(k);
-    }
-  }, FIVE_MIN).unref?.();
+  setInterval(() => sweepBuckets(), 5 * 60_000).unref?.();
 }

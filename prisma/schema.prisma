@@ -41,6 +41,10 @@ model Profile {
   status           MemberStatus @default(probationary)
   isAdmin          Boolean      @default(false) @map("is_admin")
   isOwner          Boolean      @default(false) @map("is_owner")
+  /// OAuth-verified GitHub login, lowercase. Set server-side only.
+  githubLogin      String?      @map("github_login")
+  /// GitHub's numeric account id: unlike the login, it survives a rename.
+  githubId         String?      @map("github_id")
   statusChangedAt  DateTime?    @map("status_changed_at") @db.Timestamptz(6)
   statusChangedBy  String?      @map("status_changed_by") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -52,6 +56,7 @@ model Profile {
   progress      UserRoadmapProgress[]
   applications  Application[]
   tickets       Ticket[]
+  submissions   Submission[]
 
   @@index([status])
   @@index([status, name])
@@ -213,4 +218,41 @@ model Ticket {
 
   @@index([userId, status])
   @@map("tickets")
+}
+
+/// One project per account per selection cycle (/apply).
+/// Check constraints and the updated_at trigger live in the migration;
+/// RLS policies and grants live in supabase/submissions_rls.sql.
+model Submission {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  cycle          Int
+  githubLogin    String?   @map("github_login")
+  githubId       String?   @map("github_id")
+  repoOwner      String?   @map("repo_owner")
+  repoName       String?   @map("repo_name")
+  repoSnapshot   Json?     @map("repo_snapshot")
+  parts          String?
+  hardestProblem String?   @map("hardest_problem")
+  status         String    @default("draft")
+  submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Maintained by a database trigger.
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cycle])
+  @@unique([githubLogin, cycle])
+  @@unique([githubId, cycle])
+  @@map("submissions")
+}
+
+/// Single row: the open cycle and its deadline. No row means applications are closed.
+model ApplyConfig {
+  id       Boolean  @id @default(true)
+  cycle    Int
+  deadline DateTime @db.Timestamptz(6)
+
+  @@map("apply_config")
 }
