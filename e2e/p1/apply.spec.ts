@@ -1,5 +1,5 @@
 import { uniqueIp } from "../api";
-import type { Page } from "@playwright/test";
+import type { Page, Response } from "@playwright/test";
 import { getProfile, getSubmission } from "../db";
 import { expect, test } from "../fixtures";
 import {
@@ -182,35 +182,35 @@ test("APPLY-004 leaving before autosave fires", async ({ createUser }) => {
 
 test("APPLY-025 a stale page does not overwrite newer saved text (SB-30)", async ({ createUser }) => {
   const [a, b, c] = ["A", "B", "C"].map((letter) => `${PARTS} Text ${letter}.`);
-  const named = (value?: string | null) => ({ [a]: "A", [b]: "B", [c]: "C" })[value ?? ""] ?? JSON.stringify(value);
   const user = await createUser();
   const { page } = user;
+  const api = await user.api();
+  const isDraft = (method: string) => (response: Response) =>
+    new URL(response.url()).pathname === "/api/apply/draft" && response.request().method() === method;
   const parts = page.getByLabel("YOUR PARTS");
-  const stored = async () => named((await getSubmission(user.id))?.parts);
 
+  // a. Text A is stored; the page loads it and finishes its own load of the latest draft.
+  expect((await api.put("/api/apply/draft", { parts: a })).status).toBe(200);
+  const loaded = page.waitForResponse(isDraft("GET"));
   await page.goto("/apply");
+  await loaded;
   await hydrated(parts);
-  await parts.fill(a);
-  await expect.poll(stored).toBe("A");
-  await expect(page.getByText(/DRAFT SAVED/)).toBeVisible();
+  await expect(parts).toHaveValue(a);
 
-  await parts.fill(b);
-  // At once: well before the 1.5 s autosave delay.
-  await page.reload();
-  await hydrated(parts);
-  // The save sent while leaving has landed: B is the newest saved text.
-  await expect.poll(stored).toBe("B");
-  const shown = named(await parts.inputValue());
+  // b. B is saved from elsewhere: this page is now stale.
+  expect((await api.put("/api/apply/draft", { parts: b })).status).toBe(200);
 
-  const saved = page.waitForResponse(
-    (response) => response.url().endsWith("/api/apply/draft") && response.request().method() === "PUT",
-  );
+  // c. Typing C is refused, the page takes B, and C is never stored.
+  const refused = page.waitForResponse(isDraft("PUT"));
   await parts.fill(c);
-  await saved;
-  const final = await stored();
-
-  // C may replace B only if the page had shown B.
-  expect(shown === "B" || final === "B", `page showed ${shown}, stored is now ${final}`).toBe(true);
+  const response = await refused;
+  expect(response.status()).toBe(409);
+  expect((await response.json()).error.code).toBe("draft_changed");
+  await expect(page.getByText("A newer draft was saved elsewhere. It is shown now.")).toBeVisible();
+  await expect(parts).toHaveValue(b);
+  expect((await getSubmission(user.id))?.parts).toBe(b);
+  await expect(page.getByText("NOT SAVED")).toHaveCount(0);
+  await api.dispose();
 });
 
 test("APPLY-010 no accidental submit", async ({ createUser, github }) => {

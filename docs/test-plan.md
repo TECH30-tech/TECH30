@@ -1528,6 +1528,12 @@ Found by reading the code. None has been reproduced. Fill in each "Decision".
 - **Cases:** APPLY-025, APPLY-004
 - **Decision:** fix now
 
+### SB-31
+- **Bug:** A stale page overwrites newer draft text on submit. Submit has no version check.
+- **Evidence:** `app/api/apply/submit/route.ts`; `lib/apply/submissions.ts` (`saveDraft` is called there without a version)
+- **Cases:** none yet
+- **Decision:** deferred
+
 ### Open questions
 
 1. Should a user whose access was removed still edit their profile (PROF-085, ONB-010)?
