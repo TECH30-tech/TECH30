@@ -13,7 +13,9 @@ const answer = z
 const finalAnswer = answer.refine((value) => length(value) >= ANSWER_MIN, `Write at least ${ANSWER_MIN} characters`);
 
 const repoUrl = repoCheckSchema.shape.repo_url;
-const liveProjectUrl = z.string().trim().max(2048).url().refine((value) => value.startsWith('https://'), 'Use an HTTPS link');
+const HTTPS = 'Use an HTTPS link';
+// Exported so the form's autosave can leave out what this would refuse.
+export const liveProjectUrl = z.string().trim().max(2048).url(HTTPS).refine((value) => value.startsWith('https://'), HTTPS);
 // '' and null clear a draft field; a missing key leaves it as it is.
 const clearable = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (typeof value === 'string' && !value.trim() ? null : value), schema.nullable()).optional();
