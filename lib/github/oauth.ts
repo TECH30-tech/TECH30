@@ -2,6 +2,7 @@
 // This is not a sign-in method. No scopes are requested and the token is discarded.
 import { z } from 'zod';
 import { getEnv } from '@/lib/env';
+import { githubApiUrl, githubOAuthUrl } from '@/lib/github/urls';
 
 export const STATE_COOKIE = 't30_github_state';
 export const STATE_COOKIE_PATH = '/api/github';
@@ -33,7 +34,7 @@ export async function fetchVerifiedAccount(
   code: string,
   config: NonNullable<ReturnType<typeof githubOAuthConfig>>,
 ): Promise<{ githubLogin: string; githubId: string }> {
-  const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
+  const tokenResponse = await fetch(`${githubOAuthUrl()}/login/oauth/access_token`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -47,7 +48,7 @@ export async function fetchVerifiedAccount(
   });
   const { access_token } = tokenSchema.parse(await tokenResponse.json());
 
-  const userResponse = await fetch('https://api.github.com/user', {
+  const userResponse = await fetch(`${githubApiUrl()}/user`, {
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${access_token}`,

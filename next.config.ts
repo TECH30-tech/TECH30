@@ -15,7 +15,12 @@ const securityHeaders = [
   // CSP is generated per-request in proxy.ts with a nonce.
 ];
 
+// The E2E server builds into its own folder so it can run beside `npm run dev`.
+// It needs its own tsconfig because Next writes that folder's name into it.
+const distDir = process.env.NEXT_DIST_DIR;
+
 const nextConfig: NextConfig = {
+  ...(distDir && { distDir, typescript: { tsconfigPath: "tsconfig.e2e.json" } }),
   reactStrictMode: true,
   reactCompiler: true,
   poweredByHeader: false,

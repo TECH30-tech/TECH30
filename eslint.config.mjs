@@ -7,10 +7,17 @@ const eslintConfig = defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
+    ".next-e2e/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
     "_archive/**",
+    "test-results/**",
+    "playwright-report/**",
+    "graphify-out/**",
+    // Untracked copies of other projects kept in this folder.
+    "backend_api/**",
+    "tech30-teaser/**",
   ]),
   // TODO(phase3/card): pre-existing lint debt. These files are either
   // protected (card/SigilEditor) or being rewritten in Phase 3.
