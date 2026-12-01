@@ -243,3 +243,20 @@ test("ADM-019 owner grants and revokes admin", async ({ createUser, ownerPage: o
     await expect(grant.or(revoke), email).toHaveCount(0);
   }
 });
+
+test("ADM-023 only the owner grants or revokes admin", async ({ createUser, apiAs }) => {
+  const plain = await createUser();
+  const otherAdmin = await createUser({ isAdmin: true });
+  const nonOwner = await apiAs("admin");
+
+  for (const [action, target, isAdmin] of [
+    ["grant", plain, true],
+    ["revoke", otherAdmin, false],
+  ] as const) {
+    const before = await getProfile(target.id);
+    const result = await nonOwner.patch(`/api/admin/members/${target.id}/admin`, { isAdmin });
+    // 404, not 403: admin routes do not say that they exist.
+    expect.soft(result.status, action).toBe(404);
+    expect.soft(await getProfile(target.id), action).toEqual(before);
+  }
+});

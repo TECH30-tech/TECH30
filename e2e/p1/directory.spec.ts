@@ -1,4 +1,4 @@
-import { addMembers, addPoints, db, deleteAllPoints } from "../db";
+import { addCommunity, addCommunityScore, addMembers, addPoints, db, deleteAllPoints } from "../db";
 import { expect, test } from "../fixtures";
 import { hydrated, NOT_FOUND, openAdminRow } from "../flows";
 
@@ -236,5 +236,33 @@ test("LB-008 API", async ({ createUser, anonymousApi: api, page, refreshCache })
     await deleteAllPoints();
     await db().profile.deleteMany({ where: { id: { in: bulk } } });
     await refreshCache();
+  }
+});
+
+test("LB-010 community scores", async ({ createUser, anonymousApi: api }) => {
+  const community = await addCommunity("E2E community board");
+  // With the probationary user: 21 approved scores, one more than the limit.
+  const bulk = await addMembers(20);
+  try {
+    const pending = await createUser({ status: "pending" });
+    const probationary = await createUser({ status: "probationary" });
+    // The pending user would lead.
+    await addCommunityScore(pending.id, community.id, 100);
+    await addCommunityScore(probationary.id, community.id, 90);
+    for (const [index, id] of bulk.entries()) await addCommunityScore(id, community.id, index + 1);
+
+    const result = await api.get(`/api/leaderboard?community=${community.slug}`);
+    expect(result.status).toBe(200);
+    const rows: { member_id: string; status: string; points: number; rank: number }[] = result.body.data;
+    expect(rows.map((row) => row.member_id)).not.toContain(pending.memberId);
+    expect(rows.map((row) => row.status)).not.toContain("pending");
+    expect(rows[0]).toMatchObject({ member_id: probationary.memberId, points: 90, rank: 1 });
+    // 90, then 20 down to 2: the lowest score does not fit.
+    expect(rows.map((row) => row.points)).toEqual([90, ...Array.from({ length: 19 }, (_, i) => 20 - i)]);
+    expect(rows.map((row) => row.rank)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  } finally {
+    // Removes its scores too.
+    await db().community.delete({ where: { id: community.id } });
+    await db().profile.deleteMany({ where: { id: { in: bulk } } });
   }
 });

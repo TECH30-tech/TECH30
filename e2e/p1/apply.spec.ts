@@ -180,7 +180,7 @@ test("APPLY-004 leaving before autosave fires", async ({ createUser }) => {
   }
 });
 
-test("APPLY-004 a stale page does not overwrite newer saved text (SB-30)", async ({ createUser }) => {
+test("APPLY-025 a stale page does not overwrite newer saved text (SB-30)", async ({ createUser }) => {
   const [a, b, c] = ["A", "B", "C"].map((letter) => `${PARTS} Text ${letter}.`);
   const named = (value?: string | null) => ({ [a]: "A", [b]: "B", [c]: "C" })[value ?? ""] ?? JSON.stringify(value);
   const user = await createUser();
