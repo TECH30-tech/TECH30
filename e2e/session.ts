@@ -1,11 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createServerClient } from "@supabase/ssr";
-import { emailFor, storageStateFor, type UserName } from "./users";
+import { emailFor, storageStateFor } from "./users";
 
-/** Signs the user in and saves the session as their Playwright storage state. */
-export async function saveSession(name: UserName) {
-  const email = emailFor(name);
+/** Signs the email in and returns the session cookies, in the app's own format. */
+export async function sessionCookies(email: string) {
   const jar = new Map<string, { value: string; maxAge?: number }>();
   // @supabase/ssr writes the cookies itself, so their format matches the app's.
   const supabase = createServerClient(
@@ -28,7 +27,7 @@ export async function saveSession(name: UserName) {
   if (jar.size === 0) throw new Error(`No session cookie for ${email}`);
 
   const now = Math.floor(Date.now() / 1000);
-  const cookies = [...jar].map(([name, { value, maxAge }]) => ({
+  return [...jar].map(([name, { value, maxAge }]) => ({
     name,
     value,
     domain: "localhost",
@@ -38,6 +37,11 @@ export async function saveSession(name: UserName) {
     secure: false,
     sameSite: "Lax" as const,
   }));
+}
+
+/** Signs the user in and saves the session as their Playwright storage state. */
+export async function saveSession(name: string) {
+  const cookies = await sessionCookies(emailFor(name));
   const file = storageStateFor(name);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, JSON.stringify({ cookies, origins: [] }));

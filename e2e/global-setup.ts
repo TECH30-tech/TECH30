@@ -35,14 +35,16 @@ export default async function globalSetup() {
     await resetDatabase(db);
 
     const names = Object.keys(USERS) as UserName[];
-    const emails = names.map(emailFor);
-    // shortcut: reads one page, paginate if the local stack ever holds over 1000 accounts.
-    const existing = await auth.listUsers({ perPage: 1000 });
-    if (existing.error) throw existing.error;
-    for (const user of existing.data.users) {
-      if (!user.email || !emails.includes(user.email)) continue;
-      const { error } = await auth.deleteUser(user.id);
-      if (error) throw error;
+    // Every E2E account, also the throwaway ones a failed run left behind.
+    for (let page = 1; ; page++) {
+      const existing = await auth.listUsers({ page, perPage: 1000 });
+      if (existing.error) throw existing.error;
+      for (const user of existing.data.users) {
+        if (!user.email?.endsWith("@e2e.test")) continue;
+        const { error } = await auth.deleteUser(user.id);
+        if (error) throw error;
+      }
+      if (existing.data.users.length < 1000) break;
     }
 
     // One password per run. Workers inherit it, so a test can sign in again.
