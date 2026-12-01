@@ -36,13 +36,12 @@ export function ProfileShell({ children }: Props) {
   return (
     <div
       onClick={onBackdropClick}
+      // In page flow, so a tall profile scrolls. .t30-wrap supplies the
+      // full height, vertical padding and centring.
       style={{
-        position: "fixed",
-        inset: 0,
         display: "flex",
-        alignItems: "center",
         justifyContent: "center",
-        padding: "120px 40px 80px",
+        padding: "0 40px",
       }}
     >
       {children}
