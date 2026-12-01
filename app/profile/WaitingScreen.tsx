@@ -1,4 +1,17 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
 export function WaitingScreen() {
+  const router = useRouter();
+
+  async function signOut() {
+    await createClient().auth.signOut();
+    router.push("/");
+  }
+
   return (
     <main
       style={{
@@ -28,6 +41,14 @@ export function WaitingScreen() {
           <br />
           You will be notified once access is granted.
         </p>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 32 }}>
+          <Link className="t30-btn" href="/">
+            <span>Home</span>
+          </Link>
+          <button type="button" className="t30-btn" onClick={signOut}>
+            <span>Sign out</span>
+          </button>
+        </div>
       </div>
     </main>
   );
