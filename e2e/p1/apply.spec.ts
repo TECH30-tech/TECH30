@@ -41,6 +41,22 @@ test("APPLY-006 unsaved content is flagged", async ({ createUser, github }) => {
   await expect(page.getByLabel("GITHUB URL")).toHaveValue(/t30-e2e\/verified-/);
 });
 
+test("APPLY-024 bad live URL does not block the draft (SB-29)", async ({ createUser }) => {
+  for (const url of ["htt", "http://x.com"]) {
+    const user = await createUser();
+    const { page } = user;
+    await page.clock.install();
+    await page.goto("/apply");
+    await hydrated(page.getByLabel("YOUR PARTS"));
+    // Paused, so both fields go into the same autosave however slow the machine is.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.getByLabel("YOUR PARTS").fill(PARTS);
+    await page.getByLabel("LIVE PROJECT URL").fill(url);
+    await page.clock.resume();
+    await expect.configure({ soft: true }).poll(async () => (await getSubmission(user.id))?.parts, url).toBe(PARTS);
+  }
+});
+
 test("APPLY-023 cross-origin writes", async ({ createUser }) => {
   const user = await createUser();
   const api = await user.api();

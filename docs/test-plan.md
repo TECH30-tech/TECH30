@@ -6,6 +6,10 @@ Written from the source on `tests/playwright`. The app was not run, so every ope
 
 **Expected results** describe the sensible behaviour. A case tagged `SB-nn` is expected to fail today; see [Suspected bugs](#suspected-bugs).
 
+## Change log
+
+- 2026-12-01: the `/apply` UI was tidied on purpose in PR #5; APPLY-001 and GH-001 were updated to match.
+
 ## Test setup
 
 **Existing users** (local Supabase, saved sessions): `member`, `probationary`, `pending`, `admin` (status member, admin). Each is named `E2E <user>`, with branch CSE, year 2, role `Developer`, a member ID, no avatar, no resume, no summary. "Logged out" means a fresh browser context.
@@ -809,7 +813,7 @@ Preconditions unless stated: cycle 1 open, no submission for the user. Valid ans
 **User:** member, GitHub not linked.
 1. Open `/apply`.
 
-**Expected:** "SUBMISSION // CYCLE 01", name and "CSE · YEAR 2 · <memberId>", "NOTHING SAVED YET", "LINK GITHUB", repository field disabled with "LOCKED / Link GitHub to enter a repository.", both answer fields editable, SUBMIT disabled, "// to submit: link GitHub · …".
+**Expected:** "SUBMISSION // CYCLE 01", name and "CSE · YEAR 2 · <memberId>", "NOTHING SAVED YET", "LINK GITHUB", repository field disabled with no status row under it, both answer fields editable, SUBMIT disabled, "// to submit: link GitHub · …".
 
 ### APPLY-002 · P1 · Every status can apply
 **User:** member, probationary, pending, admin.
@@ -952,13 +956,19 @@ Preconditions unless stated: cycle 1 open, no submission for the user. Valid ans
 
 **Expected:** 403. Nothing changes.
 
+### APPLY-024 · P1 · Bad live URL does not block the draft
+1. Fill "YOUR PARTS" with valid text, then type `htt` in "LIVE PROJECT URL" before autosave fires. Wait for autosave.
+2. Repeat with `http://x.com`.
+
+**Expected:** The "YOUR PARTS" text is stored. (SB-29)
+
 ## GitHub linking and repo check (GH)
 
 ### GH-001 · P0 · Link
 **Pre:** fake account chosen.
 1. On `/apply`, press "LINK GITHUB".
 
-**Expected:** Returns to `/apply` with "GitHub linked.", "// linked as <login> · relink", repository field enabled. URL has no `?github=`. The message is gone after reload; the link persists.
+**Expected:** Returns to `/apply` with "GitHub linked.", "linked as <login> · relink", repository field enabled. URL has no `?github=`. The message is gone after reload; the link persists.
 
 ### GH-002 · P1 · Relink
 1. Choose another fake account; press "relink".
@@ -1492,6 +1502,12 @@ Found by reading the code. None has been reproduced. Fill in each "Decision".
 - **Cases:** ADM-021
 - **Decision:** fix later, low priority
 
+### SB-29
+- **Bug:** An invalid or half-typed live URL makes the server refuse the whole draft save, so other fields are not saved either.
+- **Evidence:** `app/apply/view.ts:45`; `lib/validations/apply.ts:24`
+- **Cases:** APPLY-024
+- **Decision:** fix next
+
 ### Open questions
 
 1. Should a user whose access was removed still edit their profile (PROF-085, ONB-010)?
@@ -1514,7 +1530,7 @@ Found by reading the code. None has been reproduced. Fill in each "Decision".
 | `/v/[id]/opengraph-image` | none | PUB-013 | Pixel check |
 | `/members` | MEM-001, PUB-012 | MEM-001 to 010, PUB-012, GEN-004, 007 | |
 | `/leaderboard` | LB-005, PUB-012 | LB-001 to 007, MEM-010, PUB-012 | |
-| `/apply` | AUTH-002, APPLY-003, 009, 019, GH-001 | APPLY-001 to 019, GH-001 to 003, 006, 010 to 021, AUTH-002, RATE-006 | |
+| `/apply` | AUTH-002, APPLY-003, 009, 019, GH-001 | APPLY-001 to 019, 024, GH-001 to 003, 006, 010 to 021, AUTH-002, RATE-006 | |
 | `/admin` | ADM-001, 005, 007, 010, 022 | ADM-001, 003 to 008, 010, 011, 014, 015, 017 to 019, 022, AUTH-003 | |
 | Not found / error | PUB-003 | GEN-006, 007, PUB-003 to 005 | |
 
@@ -1529,7 +1545,7 @@ Found by reading the code. None has been reproduced. Fill in each "Decision".
 | `POST /api/membership/generate` | AUTH-013 | API-002, 003, AUTH-013 | RATE-001 |
 | `GET /api/leaderboard` | LB-005 | LB-005, 008 to 010 | RATE-001 |
 | `GET /api/apply/draft` | AUTH-013, APPLY-020 | APPLY-020, AUTH-013 | RATE-001 |
-| `PUT /api/apply/draft` | AUTH-013, APPLY-020 | APPLY-020, 021, 023, AUTH-013 | RATE-001, 004, 006 |
+| `PUT /api/apply/draft` | AUTH-013, APPLY-020 | APPLY-020, 021, 023, 024, AUTH-013 | RATE-001, 004, 006 |
 | `POST /api/apply/repo-check` | AUTH-013 | GH-022, APPLY-023, AUTH-013 | RATE-001, 004 to 006 |
 | `POST /api/apply/submit` | AUTH-013, APPLY-019, 022 | APPLY-018, 019, 022, 023, AUTH-013 | RATE-001, 004 to 006 |
 | `GET /api/github/link` | GH-001 | GH-001, 002, 005 | RATE-007 |

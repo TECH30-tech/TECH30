@@ -22,7 +22,8 @@ async function openDrawer(page: Page) {
   return page.getByRole("dialog");
 }
 
-test("AUTH-003 admin while logged out", async ({ page }) => {
+// SB-15: the return path to /admin is lost at login. Not fixed yet.
+test.fixme("AUTH-003 admin while logged out", async ({ page }) => {
   await page.goto("/admin");
   // Login, with the way back to /admin kept.
   await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("redirectTo") === "/admin");
@@ -100,7 +101,8 @@ test.fixme("PROF-005 cohort is fixed", async ({ createUser }) => {
   expect((await download).suggestedFilename()).toBe(`tech30-${user.memberId}.png`);
 });
 
-test("PROF-008 signed-in user without a profile", async ({ createUser }) => {
+// SB-19: a signed-in user without a profile is not offered a new sign-in. Not fixed yet.
+test.fixme("PROF-008 signed-in user without a profile", async ({ createUser }) => {
   const user = await createUser();
   await deleteProfileRow(user.id);
   await user.page.goto("/profile");

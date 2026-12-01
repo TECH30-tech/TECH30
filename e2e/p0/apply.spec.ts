@@ -176,14 +176,14 @@ test("GH-001 link", async ({ createUser, github }) => {
 
   await expect(page.getByText("GitHub linked.")).toBeVisible();
   await expect(page).toHaveURL("/apply");
-  await expect(page.getByText(`// linked as ${account.login}`)).toBeVisible();
+  await expect(page.getByText(`linked as ${account.login} · relink`)).toBeVisible();
   await expect(page.getByRole("link", { name: "relink" })).toBeVisible();
   await expect(page.getByLabel("GITHUB URL")).toBeEnabled();
 
   // The message goes away on reload; the link stays.
   await page.reload();
   await expect(page.getByText("GitHub linked.")).toBeHidden();
-  await expect(page.getByText(`// linked as ${account.login}`)).toBeVisible();
+  await expect(page.getByText(`linked as ${account.login} · relink`)).toBeVisible();
   expect((await getProfile(user.id))?.githubLogin).toBe(account.login);
 });
 
