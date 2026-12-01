@@ -27,14 +27,14 @@ interface Props {
 const ANSWERS = [
   {
     field: "parts",
-    number: "03",
+    number: "02",
     label: "YOUR PARTS",
     help: "// which parts did YOU build? name modules, features, files.",
     placeholder: undefined,
   },
   {
     field: "hardest_problem",
-    number: "04",
+    number: "03",
     label: "HARDEST PROBLEM YOU SOLVED",
     help: "// one problem, in your own words",
     placeholder: "What broke. What you tried first. What actually worked.",
@@ -342,32 +342,28 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               {`// linked as ${githubLogin} · `}<a href="/api/github/link">relink</a>
             </p>
           )}
+          <div className="apply-live-field">
+            <label className="apply-label" htmlFor="live_project_url">LIVE PROJECT URL</label>
+            <p className="apply-help" id="live_project_url-help">{"// optional · a link to the project running live"}</p>
+            <input
+              id="live_project_url"
+              className="apply-input"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://your-project.example"
+              value={values.live_project_url}
+              readOnly={readOnly}
+              aria-describedby="live_project_url-help"
+              onChange={(e) => update("live_project_url", e.target.value)}
+            />
+            {submitted && submission.live_project_url && (
+              <p className="apply-help"><a href={submission.live_project_url} target="_blank" rel="noreferrer">OPEN LIVE PROJECT ↗</a></p>
+            )}
+          </div>
           {found && <Evidence {...found} inBrowser={inBrowser} />}
-        </div>
-      </section>
-
-      <section className="apply-step">
-        <span className="apply-numeral" aria-hidden="true">02</span>
-        <div>
-          <label className="apply-label" htmlFor="live_project_url">LIVE PROJECT URL</label>
-          <p className="apply-help" id="live_project_url-help">{"// optional · a link to the project running live"}</p>
-          <input
-            id="live_project_url"
-            className="apply-input"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="https://your-project.example"
-            value={values.live_project_url}
-            readOnly={readOnly}
-            aria-describedby="live_project_url-help"
-            onChange={(e) => update("live_project_url", e.target.value)}
-          />
-          {submitted && submission.live_project_url && (
-            <p className="apply-help"><a href={submission.live_project_url} target="_blank" rel="noreferrer">OPEN LIVE PROJECT ↗</a></p>
-          )}
         </div>
       </section>
 

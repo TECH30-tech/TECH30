@@ -47,6 +47,7 @@ html:has(.apply-page) { --bg: #262b38; } /* the shared ground, in this page's sl
   display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px;
   padding: 40px 0; border-bottom: 1px solid var(--apply-line);
 }
+.apply-live-field { margin-top: 24px; }
 .apply-numeral {
   font-family: var(--font-anton), Anton, sans-serif; font-size: 64px; line-height: 1; color: var(--apply-numeral);
 }
