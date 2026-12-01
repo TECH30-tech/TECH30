@@ -962,6 +962,13 @@ Preconditions unless stated: cycle 1 open, no submission for the user. Valid ans
 
 **Expected:** The "YOUR PARTS" text is stored. (SB-29)
 
+### APPLY-025 · P1 · Stale page does not overwrite newer saved text
+1. Type text A in "YOUR PARTS" and wait until it is saved.
+2. Type text B and reload at once, before autosave fires. Wait until B is stored.
+3. Type text C in the field and wait for autosave.
+
+**Expected:** C replaces B only if the page had shown B. Otherwise B stays stored. (SB-30)
+
 ## GitHub linking and repo check (GH)
 
 ### GH-001 · P0 · Link
@@ -1211,6 +1218,13 @@ Use throwaway users for anything that changes or deletes accounts.
 4. A approves B again; B opens `/admin`.
 
 **Expected:** The ADMIN badge disappears at once. `is_admin` is false. B gets 404 before and after approval, until an owner grants admin again. (Regression for SB-05, fixed.)
+
+### ADM-023 · P1 · Only the owner grants or revokes admin
+**User:** admin, not an owner.
+1. With same origin, call `PATCH .../admin` to grant admin to a member.
+2. Call it to revoke another admin.
+
+**Expected:** 404 for both. Neither profile changes.
 
 ## Other APIs (API)
 
@@ -1507,6 +1521,18 @@ Found by reading the code. None has been reproduced. Fill in each "Decision".
 - **Evidence:** `app/apply/view.ts:45`; `lib/validations/apply.ts:24`
 - **Cases:** APPLY-024
 - **Decision:** fix next
+
+### SB-30
+- **Bug:** A save sent while the page reloads can land after the new page has read the draft. The page then shows older text, and the next edit overwrites the newer saved text without warning.
+- **Evidence:** `app/apply/useAutosave.ts:96-106`; `lib/apply/submissions.ts:60-72`
+- **Cases:** APPLY-025, APPLY-004
+- **Decision:** fix now
+
+### SB-31
+- **Bug:** A stale page overwrites newer draft text on submit. Submit has no version check.
+- **Evidence:** `app/api/apply/submit/route.ts`; `lib/apply/submissions.ts` (`saveDraft` is called there without a version)
+- **Cases:** none yet
+- **Decision:** deferred
 
 ### Open questions
 

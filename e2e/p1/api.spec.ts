@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { uniqueIp } from "../api";
-import { addCommunity, db } from "../db";
+import { addCommunity, addCommunityMember, db, getProfile } from "../db";
 import { expect, test } from "../fixtures";
 
 const elsewhere = (extra: object = {}) => ({ headers: { "x-real-ip": uniqueIp() }, ...extra });
@@ -82,5 +82,49 @@ test("API-007 ticket validation", async ({ createUser }) => {
     await api.dispose();
   } finally {
     await db().community.deleteMany({ where: { id: inactive.id } });
+  }
+});
+
+test("API-002 generate card", async ({ createUser }) => {
+  for (const status of ["member", "probationary"] as const) {
+    const user = await createUser({ status });
+    const api = await user.api();
+    for (let i = 0; i < 2; i++) {
+      const card = await api.post("/api/membership/generate", undefined, elsewhere());
+      expect(card.status, status).toBe(200);
+      expect(card.body.data.membership_id, status).toBe(user.memberId);
+    }
+    expect((await getProfile(user.id))?.memberId).toBe(user.memberId);
+    await api.dispose();
+  }
+});
+
+test("API-004 list communities", async ({ createUser, anonymousApi }) => {
+  // Made out of order, so that the order comes from the app.
+  const second = await addCommunity("E2E list b");
+  const first = await addCommunity("E2E list a");
+  const inactive = await addCommunity("E2E list inactive", false);
+  try {
+    const user = await createUser();
+    await addCommunityMember(user.id, second.id);
+    const api = await user.api();
+    const mine = [first.id, second.id, inactive.id];
+
+    for (const [caller, client, joined] of [
+      ["logged out", anonymousApi, []],
+      ["member", api, [second.id]],
+    ] as const) {
+      const result = await client.get("/api/communities");
+      expect(result.status, caller).toBe(200);
+      const list: { id: string; name: string; is_member: boolean; is_active: boolean }[] = result.body.data;
+      expect(list.filter((c) => mine.includes(c.id)).map((c) => c.id), caller).toEqual([first.id, second.id]);
+      const names = list.map((c) => c.name);
+      expect(names, caller).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+      expect(list.every((c) => c.is_active), caller).toBe(true);
+      expect(list.filter((c) => c.is_member).map((c) => c.id), caller).toEqual(joined);
+    }
+    await api.dispose();
+  } finally {
+    await db().community.deleteMany({ where: { id: { in: [first.id, second.id, inactive.id] } } });
   }
 });

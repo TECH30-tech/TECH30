@@ -1,6 +1,6 @@
-import { addMembers, db } from "../db";
+import { addCommunity, addCommunityScore, addMembers, addPoints, db, deleteAllPoints } from "../db";
 import { expect, test } from "../fixtures";
-import { hydrated } from "../flows";
+import { hydrated, NOT_FOUND, openAdminRow } from "../flows";
 
 /** Throwaway members with no account; removed afterwards, also when the test fails. */
 async function withBulk(
@@ -105,4 +105,164 @@ test("MEM-007 filtering resets the page", async ({ page, refreshCache }) => {
     await expect.soft(members.getByText(/Page 1 of \d+/)).toBeVisible();
     await expect.soft(page).not.toHaveURL(/page=2/);
   });
+});
+
+test("PUB-007 status changes apply at once", async ({ createUser, adminPage: admin, page }) => {
+  const user = await createUser({ name: "Flip Flop Person" });
+  // The card's name; the page title repeats it.
+  const name = page.locator(".t30-c-name", { hasText: "FLIP FLOP PERSON" });
+  await page.goto(`/v/${user.memberId}`);
+  await expect(name).toBeVisible();
+
+  await openAdminRow(admin, "Members", user.email);
+  admin.once("dialog", (dialog) => void dialog.accept());
+  await admin.getByRole("button", { name: "Remove access" }).click();
+  await expect(admin.getByText("Updated.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(NOT_FOUND)).toBeVisible();
+  await expect(name).toHaveCount(0);
+
+  await openAdminRow(admin, "Pending", user.email);
+  await admin.getByRole("button", { name: "Approve as member" }).click();
+  await expect(admin.getByText("Updated.")).toBeVisible();
+  await page.reload();
+  await expect(name).toBeVisible();
+});
+
+test("MEM-003 search", async ({ createUser, page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  const member = await createUser({ name: `Quillon ${tag} Searchable` });
+  const pending = await createUser({ status: "pending", name: `Hidden ${tag} Waiting` });
+  const rows = page.locator('a[href^="/v/"]');
+  const none = page.getByText("No nodes match these filters.");
+  const search = async (term: string) => {
+    await page.goto("/members");
+    const box = page.getByLabel("Search members by name");
+    await hydrated(box);
+    await box.fill(term);
+    await box.press("Enter");
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === term);
+  };
+
+  // Part of a name, in a different case: matches only.
+  await search(`QUILLON ${tag.toUpperCase()}`);
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute("href", `/v/${member.memberId}`);
+
+  for (const term of ["zzzz", pending.name!, member.email]) {
+    await search(term);
+    await expect(none, term).toBeVisible();
+    await expect(rows, term).toHaveCount(0);
+  }
+});
+
+test("MEM-008 freshness", async ({ createUser, adminPage: admin, page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  const renamed = await createUser({ name: `Oldname ${tag}` });
+  const removed = await createUser({ name: `Leaving ${tag}` });
+  // Load the list first, so that it is cached.
+  await page.goto("/members");
+  await expect(page.getByText(`Oldname ${tag}`)).toBeVisible();
+  await expect(page.getByText(`Leaving ${tag}`)).toBeVisible();
+
+  await renamed.page.goto("/profile");
+  const customize = renamed.page.getByRole("button", { name: "Customize" });
+  await hydrated(customize);
+  await customize.click();
+  const drawer = renamed.page.getByRole("dialog");
+  await drawer.getByLabel("NAME", { exact: true }).fill(`Newname ${tag}`);
+  await drawer.getByRole("button", { name: "Save node" }).click();
+  await expect(drawer).toBeHidden();
+  await page.reload();
+  await expect(page.getByText(`Newname ${tag}`)).toBeVisible();
+  await expect(page.getByText(`Oldname ${tag}`)).toHaveCount(0);
+
+  await openAdminRow(admin, "Members", removed.email);
+  admin.once("dialog", (dialog) => void dialog.accept());
+  await admin.getByRole("button", { name: "Remove access" }).click();
+  await expect(admin.getByText("Updated.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(`Newname ${tag}`)).toBeVisible();
+  await expect(page.getByText(`Leaving ${tag}`)).toHaveCount(0);
+});
+
+test("LB-008 API", async ({ createUser, anonymousApi: api, page, refreshCache }) => {
+  await deleteAllPoints();
+  const bulk = await addMembers(52);
+  try {
+    const pending = await createUser({ status: "pending" });
+    const probationary = await createUser({ status: "probationary" });
+    // Distinct totals, so the order is the same everywhere. The pending user would lead.
+    await addPoints(pending.id, 100);
+    await addPoints(probationary.id, 90);
+    for (const [index, id] of bulk.entries()) await addPoints(id, index + 1);
+    await refreshCache();
+    const hidden = await db().profile.findMany({ select: { id: true, email: true } });
+
+    for (const period of ["all", "month"]) {
+      const result = await api.get(period === "all" ? "/api/leaderboard" : "/api/leaderboard?period=month");
+      expect(result.status, period).toBe(200);
+      const rows: Record<string, unknown>[] = result.body.data;
+      expect(rows.length, period).toBe(50);
+      for (const row of rows) {
+        expect(Object.keys(row).sort()).toEqual(
+          ["avatar_url", "branch", "member_id", "name", "points", "rank", "status", "year"],
+        );
+        expect(["member", "probationary"]).toContain(row.status);
+      }
+      expect(rows[0]).toMatchObject({ member_id: probationary.memberId, points: 90, rank: 1 });
+      const text = JSON.stringify(result.body.data);
+      expect(text).not.toContain(pending.memberId);
+      expect(text).not.toContain("@e2e.test");
+      for (const { id, email } of hidden) {
+        expect(text).not.toContain(id);
+        expect(text).not.toContain(email);
+      }
+
+      // The page shows the same rows.
+      await page.goto(period === "all" ? "/leaderboard" : "/leaderboard?period=month");
+      const shown = page.locator("a.t30-leaderboard-row");
+      await expect(shown).toHaveCount(rows.length);
+      const onPage = await shown.evaluateAll((items) =>
+        items.map((item) => [
+          item.getAttribute("href"),
+          item.firstElementChild!.textContent,
+          item.lastElementChild!.textContent,
+        ]),
+      );
+      expect(onPage, period).toEqual(rows.map((row) => [`/v/${row.member_id}`, `#${row.rank}`, String(row.points)]));
+    }
+  } finally {
+    await deleteAllPoints();
+    await db().profile.deleteMany({ where: { id: { in: bulk } } });
+    await refreshCache();
+  }
+});
+
+test("LB-010 community scores", async ({ createUser, anonymousApi: api }) => {
+  const community = await addCommunity("E2E community board");
+  // With the probationary user: 21 approved scores, one more than the limit.
+  const bulk = await addMembers(20);
+  try {
+    const pending = await createUser({ status: "pending" });
+    const probationary = await createUser({ status: "probationary" });
+    // The pending user would lead.
+    await addCommunityScore(pending.id, community.id, 100);
+    await addCommunityScore(probationary.id, community.id, 90);
+    for (const [index, id] of bulk.entries()) await addCommunityScore(id, community.id, index + 1);
+
+    const result = await api.get(`/api/leaderboard?community=${community.slug}`);
+    expect(result.status).toBe(200);
+    const rows: { member_id: string; status: string; points: number; rank: number }[] = result.body.data;
+    expect(rows.map((row) => row.member_id)).not.toContain(pending.memberId);
+    expect(rows.map((row) => row.status)).not.toContain("pending");
+    expect(rows[0]).toMatchObject({ member_id: probationary.memberId, points: 90, rank: 1 });
+    // 90, then 20 down to 2: the lowest score does not fit.
+    expect(rows.map((row) => row.points)).toEqual([90, ...Array.from({ length: 19 }, (_, i) => 20 - i)]);
+    expect(rows.map((row) => row.rank)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  } finally {
+    // Removes its scores too.
+    await db().community.delete({ where: { id: community.id } });
+    await db().profile.deleteMany({ where: { id: { in: bulk } } });
+  }
 });

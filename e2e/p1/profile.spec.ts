@@ -1,6 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { PREMADE_SIGILS } from "../../app/lib/sigils";
-import { deleteProfileRow, getProfile } from "../db";
+import { addCommunity, addCommunityMember, db, deleteProfileRow, getProfile } from "../db";
 import { expect, test } from "../fixtures";
 import { hydrated, NOT_FOUND } from "../flows";
 
@@ -214,4 +214,145 @@ test("PROF-063 sigil save failure", async ({ createUser }) => {
   // An error shows, and the old sigil is back.
   await expect(drawer.locator(".profile-err")).toBeVisible();
   await expect.poll(() => read(sigil)).toEqual(old);
+});
+
+test("ONB-010 pending user", async ({ createUser }) => {
+  const user = await createUser({ ...incomplete, status: "pending" });
+  const { page } = user;
+  const name = await openOnboarding(page);
+  await name.fill("Pending Newcomer");
+  await page.getByRole("button", { name: "ENTER THE NETWORK →" }).click();
+
+  await expect(page).toHaveURL("/profile");
+  await expect(page.getByText("Standing By")).toBeVisible();
+  expect(await getProfile(user.id)).toMatchObject({ name: "Pending Newcomer", status: "pending" });
+});
+
+test("PROF-021 save failure and double submit", async ({ createUser }) => {
+  const user = await createUser();
+  const { page } = user;
+  const drawer = await openDrawer(page);
+  const headline = drawer.getByLabel("HEADLINE");
+  const save = drawer.getByRole("button", { name: "Save node" });
+  await headline.fill("Kept through a failure");
+
+  // Network blocked: an error shows and the edit remains.
+  const block = (route: Route) =>
+    route.request().method() === "PATCH" ? route.abort("failed") : route.fallback();
+  await page.route("**/api/profile", block);
+  await save.click();
+  await expect(drawer.locator(".profile-foot-note.profile-err")).toHaveText(/\S/);
+  await expect(headline).toHaveValue("Kept through a failure");
+  expect((await getProfile(user.id))?.headline).toBeNull();
+  await page.unroute("**/api/profile", block);
+
+  // Restored, with a held response.
+  let sent = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/profile", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    sent += 1;
+    await held;
+    await route.fallback();
+  });
+  await save.click();
+  await expect(drawer.getByText("Saving…")).toBeVisible();
+  for (let i = 0; i < 3; i++) await save.click({ force: true });
+
+  // Controls are locked.
+  await expect(save).toBeDisabled();
+  await expect(drawer.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(drawer.getByRole("button", { name: "Close" })).toBeDisabled();
+  await expect(drawer.getByRole("button", { name: "Change sigil" })).toBeDisabled();
+  for (const label of ["NAME", "HEADLINE", "PROFESSIONAL SUMMARY", "RESUME LINK"]) {
+    await expect(drawer.getByLabel(label, { exact: true }), label).not.toBeEditable();
+  }
+  await expect(drawer.getByLabel("ROLE", { exact: true })).toBeDisabled();
+  await expect(drawer.getByRole("button", { name: "CSE", exact: true })).toBeDisabled();
+
+  // Escape and Back do nothing.
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => Boolean(history.state?.t30Drawer))).toBe(true);
+  await expect(page).toHaveURL("/profile");
+  await expect(drawer.getByText("Saving…")).toBeVisible();
+  await expect(drawer.getByText("Discard changes?")).toHaveCount(0);
+
+  release();
+  await expect(drawer).toBeHidden();
+  expect(sent).toBe(1);
+  expect((await getProfile(user.id))?.headline).toBe("Kept through a failure");
+});
+
+test("PROF-062 sigil does not save other edits", async ({ createUser }) => {
+  const user = await createUser({ headline: "Saved headline" });
+  const { page } = user;
+  const drawer = await openDrawer(page);
+  const old = await page
+    .locator(".t30-card .t30-sigil i")
+    .evaluateAll((items) => items.map((item) => item.classList.contains("t30-on")));
+  const next = PREMADE_SIGILS.find((premade) => premade.cells.join() !== old.join())!;
+
+  await drawer.getByLabel("HEADLINE").fill("Never saved");
+  await drawer.getByRole("button", { name: "Change sigil" }).click();
+  const editor = page.getByRole("dialog", { name: "Sigil customization" });
+  await editor.getByTitle(next.name, { exact: true }).click();
+  await editor.getByRole("button", { name: /SAVE SIGIL/ }).click();
+  await expect.poll(async () => (await getProfile(user.id))?.customSigil.join()).toBe(next.cells.map(Boolean).join());
+
+  await drawer.getByRole("button", { name: "Cancel", exact: true }).click();
+  await drawer.getByRole("button", { name: "Discard" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator(".profile-headline")).toHaveText("Saved headline");
+  expect(await getProfile(user.id)).toMatchObject({ headline: "Saved headline" });
+});
+
+test("PROF-080 read own profile", async ({ createUser }) => {
+  const mine = await addCommunity("E2E own community");
+  const theirs = await addCommunity("E2E other community");
+  try {
+    const user = await createUser();
+    const other = await createUser();
+    await addCommunityMember(user.id, mine.id);
+    await addCommunityMember(other.id, theirs.id);
+    const api = await user.api();
+    const result = await api.get("/api/profile");
+
+    expect(result.status).toBe(200);
+    expect(result.headers["cache-control"]).toContain("no-store");
+    const { profile, communities, membership } = result.body.data;
+    expect(profile).toMatchObject({ id: user.id, email: user.email, membership_id: user.memberId });
+    for (const key of Object.keys(profile)) expect(key, "snake_case").toMatch(/^[a-z]+(_[a-z]+)*$/);
+    expect(communities.map((community: { id: string }) => community.id)).toEqual([mine.id]);
+    expect(membership.membership_id).toBe(user.memberId);
+    // Only this user's data.
+    const text = JSON.stringify(result.body);
+    for (const secret of [other.id, other.email, other.memberId, theirs.id]) expect(text).not.toContain(secret);
+    await api.dispose();
+  } finally {
+    await db().community.deleteMany({ where: { id: { in: [mine.id, theirs.id] } } });
+  }
+});
+
+test("PROF-084 partial update", async ({ createUser }) => {
+  const user = await createUser({
+    headline: "Before",
+    bio: "A summary",
+    links: ["https://example.com/a"],
+    resumeUrl: "https://example.com/cv",
+  });
+  const api = await user.api();
+  const row = async () => ({ ...(await getProfile(user.id))!, updatedAt: null });
+  const read = async () => ({ ...(await api.get("/api/profile")).body.data.profile, updated_at: null });
+  const before = await row();
+
+  expect((await api.patch("/api/profile", { headline: "After" })).status).toBe(200);
+  expect(await row()).toEqual({ ...before, headline: "After" });
+
+  const visible = await read();
+  expect((await api.patch("/api/profile", {})).status).toBe(200);
+  expect(await read()).toEqual(visible);
+  expect(await row()).toEqual({ ...before, headline: "After" });
+  await api.dispose();
 });
