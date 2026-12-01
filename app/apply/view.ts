@@ -44,6 +44,13 @@ export function changedFields(current: Fields, saved: Fields): Partial<Fields> {
   return changed;
 }
 
+/** True while a field holds something `changedFields` never sends. */
+export function hasRefusedField(f: Fields): boolean {
+  const url = f.repo_url.trim();
+  if (url && !repoKey(url)) return true;
+  return [f.parts, f.hardest_problem].some((answer) => answerLength(answer) > ANSWER_MAX);
+}
+
 export function topLanguages(languages: Record<string, number>): string {
   const total = Object.values(languages).reduce((sum, bytes) => sum + bytes, 0);
   if (!total) return '—';

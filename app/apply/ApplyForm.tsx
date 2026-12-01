@@ -8,6 +8,7 @@ import { useAutosave, type SaveStatus } from "./useAutosave";
 import { useRepoCheck, type Check } from "./useRepoCheck";
 import {
   clockTime,
+  hasRefusedField,
   isDeliberateConfirm,
   percent,
   relativeTime,
@@ -52,10 +53,10 @@ function toFields(submission: SubmissionJson | null): Fields {
   };
 }
 
-function saveText(status: SaveStatus, savedAt: string | null, inBrowser: boolean): string {
+function saveText(status: SaveStatus, savedAt: string | null, inBrowser: boolean, refused: boolean): string {
   if (status === "saving") return "SAVING…";
   if (status === "retrying") return "NOT SAVED // RETRYING";
-  if (status === "failed") return "NOT SAVED";
+  if (status === "failed" || refused) return "NOT SAVED";
   if (!savedAt) return "NOTHING SAVED YET";
   // The clock is the visitor's, so it only exists in the browser.
   return inBrowser ? `DRAFT SAVED ${clockTime(savedAt)}` : "DRAFT SAVED";
@@ -303,7 +304,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
         <p className="apply-label" role="status">
           {submitted
             ? "SUBMITTED"
-            : saveText(autosave.status, autosave.savedAt, inBrowser)}
+            : saveText(autosave.status, autosave.savedAt, inBrowser, hasRefusedField(values))}
         </p>
       </div>
 
