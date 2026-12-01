@@ -99,7 +99,8 @@ export default function OnboardingClient({ googleName, profile }: Props) {
         body: JSON.stringify({
           name: name.trim() || undefined,
           branch: branch || undefined,
-          year: year ? parseInt(year.replace(/\D/g, ""), 10) || undefined : undefined,
+          // ALUMNI is stored as year 5.
+          year: year === "ALUMNI" ? 5 : parseInt(year, 10) || undefined,
           role: role || undefined,
         }),
       });

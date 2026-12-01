@@ -50,7 +50,7 @@ function toForm(p: ProfileJson): FormState {
     headline: p.headline || "",
     bio: p.bio || "",
     branch: p.branch || "",
-    year: p.year && p.year >= 1 && p.year <= 4 ? YEAR_OPTS[p.year - 1] : "",
+    year: p.year ? (YEAR_OPTS[p.year - 1] ?? "") : "",
     role: p.role || "",
     links: p.links || [],
     resumeUrl: p.resume_url || "",
@@ -182,7 +182,8 @@ export default function ProfileClient({
       return null;
     }
 
-    const yearNum = base.year && base.year !== "ALUMNI" ? parseInt(base.year, 10) || null : null;
+    // ALUMNI is the fifth option and is stored as year 5.
+    const yearNum = YEAR_OPTS.indexOf(base.year) + 1;
     const payload: Record<string, unknown> = { name };
     if (base.headline.trim()) payload.headline = base.headline.trim();
     else payload.headline = null;
