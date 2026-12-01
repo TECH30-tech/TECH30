@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { isActiveAdmin } from "@/lib/guards";
 import { MemberStatus } from "@prisma/client";
 import { AdminClient } from "./AdminClient";
 
@@ -41,9 +42,9 @@ export default async function AdminPage() {
   // One lookup for both roles, always from the DB (never from the JWT).
   const me = await prisma.profile.findUnique({
     where: { id: user.id },
-    select: { isAdmin: true, isOwner: true },
+    select: { isAdmin: true, isOwner: true, status: true },
   });
-  if (!me || (!me.isAdmin && !me.isOwner)) {
+  if (!me || !isActiveAdmin(me)) {
     notFound();
   }
   const isOwner = me.isOwner;

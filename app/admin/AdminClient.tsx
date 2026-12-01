@@ -84,9 +84,10 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
     }
 
     const previous = rows.find((r) => r.id === id)?.status ?? null;
+    const previousAdmin = rows.find((r) => r.id === id)?.isAdmin ?? false;
     setBusyId(id);
     setFeedback(null);
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, status: target } : r)));
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, status: target, isAdmin: target === MemberStatus.pending ? false : r.isAdmin } : r)));
 
     try {
       const res = await fetch(`/api/admin/members/${id}`, {
@@ -101,7 +102,7 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
       setFeedback({ type: "ok", text: "Updated." });
     } catch (err) {
       if (previous !== null) {
-        setRows((prev) => prev.map((r) => (r.id === id ? { ...r, status: previous } : r)));
+        setRows((prev) => prev.map((r) => (r.id === id ? { ...r, status: previous, isAdmin: previousAdmin } : r)));
       }
       setFeedback({
         type: "err",
