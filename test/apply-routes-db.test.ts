@@ -129,6 +129,41 @@ describe('apply routes', { skip: url ? false : 'APPLY_TEST_DATABASE_URL not set'
     assert.equal(await db.submission.count({ where: { userId: a.id } }), 1);
   });
 
+  test('a draft save is refused when the stored draft is newer than the version sent (SB-30)', async () => {
+    const a = await account();
+    // null: the page loaded no draft. It may create one.
+    const first = await put({ parts: 'A', version: null });
+    assert.equal(first.status, 200);
+    const loaded = first.data.submission.updated_at;
+
+    // The version just returned is accepted, although the column keeps microseconds.
+    const second = await put({ parts: 'B', version: loaded });
+    assert.equal(second.status, 200);
+    assert.ok(second.data.submission.updated_at > loaded);
+
+    // A page still on the first version, or one that loaded no draft, is refused.
+    for (const version of [loaded, null]) {
+      const stale = await put({ parts: 'stale', version });
+      assert.equal(stale.status, 409, String(version));
+      assert.equal(stale.error.code, 'draft_changed');
+    }
+    assert.equal((await rowOf(a.id))?.parts, 'B');
+
+    // No version: no check, as before.
+    assert.equal((await put({ parts: 'C' })).data.submission.parts, 'C');
+    assert.equal((await put({ parts: 'D', version: 'yesterday' })).status, 422);
+  });
+
+  test('a submitted row is refused as submitted, whatever version is sent', async () => {
+    const a = await account();
+    const loaded = (await put({ parts: 'A' })).data.submission.updated_at;
+    await submit();
+    for (const version of [loaded, null, new Date(Date.now() + 86_400_000).toISOString()]) {
+      assert.equal((await put({ parts: 'late', version })).error.code, 'already_submitted', String(version));
+    }
+    assert.equal((await rowOf(a.id))?.status, 'submitted');
+  });
+
   test("an account never sees another account's row", async () => {
     await account();
     await put({ parts: 'private to A' });

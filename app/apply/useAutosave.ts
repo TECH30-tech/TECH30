@@ -9,6 +9,8 @@ export type SaveStatus = "idle" | "saving" | "saved" | "retrying" | "failed";
 interface Handlers {
   onClosed: () => void;
   onAlreadySubmitted: () => void;
+  /** The stored draft is newer than this page's: nothing was saved. */
+  onDraftChanged: () => void;
   onSignedOut: () => void;
 }
 
@@ -18,6 +20,8 @@ export function useAutosave(initial: Fields, initialSavedAt: string | null, hand
   const [savedAt, setSavedAt] = useState(initialSavedAt);
   const latest = useRef(initial);
   const saved = useRef(initial);
+  // updated_at of the stored draft this page's text is based on.
+  const version = useRef(initialSavedAt);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const inFlight = useRef<Promise<void> | null>(null);
   const stopped = useRef(false);
@@ -37,14 +41,15 @@ export function useAutosave(initial: Fields, initialSavedAt: string | null, hand
         const response = await fetch("/api/apply/draft", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ ...body, version: version.current }),
           keepalive: true, // finishes even if the page is closing
         }).catch(() => null);
         const json = await response?.json().catch(() => null);
 
         if (response?.ok && json?.data) {
           saved.current = { ...saved.current, ...body };
-          setSavedAt(json.data.submission.updated_at);
+          version.current = json.data.submission.updated_at;
+          setSavedAt(version.current);
           setStatus("saved");
           continue;
         }
@@ -52,6 +57,8 @@ export function useAutosave(initial: Fields, initialSavedAt: string | null, hand
         if (response?.status === 401) return handlerRef.current.onSignedOut();
         if (code === "applications_closed") return handlerRef.current.onClosed();
         if (code === "already_submitted") return handlerRef.current.onAlreadySubmitted();
+        // Stays "saving" until the form has loaded the stored draft and called reset.
+        if (code === "draft_changed") return handlerRef.current.onDraftChanged();
         const temporary = !response || response.status === 429 || response.status >= 500;
         setStatus(temporary ? "retrying" : "failed");
         if (temporary) timer.current = setTimeout(() => void flushRef.current(), RETRY_MS);
@@ -81,6 +88,15 @@ export function useAutosave(initial: Fields, initialSavedAt: string | null, hand
     await inFlight.current;
   }, []);
 
+  /** Takes a stored draft as this page's saved state, dropping unsent changes. */
+  const reset = useCallback((fields: Fields, updatedAt: string) => {
+    clearTimeout(timer.current);
+    latest.current = saved.current = fields;
+    version.current = updatedAt;
+    setSavedAt(updatedAt);
+    setStatus("idle");
+  }, []);
+
   const resume = useCallback(() => {
     stopped.current = false;
     change(latest.current);
@@ -98,5 +114,5 @@ export function useAutosave(initial: Fields, initialSavedAt: string | null, hand
     };
   }, [flush]);
 
-  return { status, savedAt, change, stop, resume };
+  return { status, savedAt, change, stop, resume, reset };
 }

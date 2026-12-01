@@ -71,3 +71,13 @@ test('missing keys stay missing, blanks clear, unknown keys are dropped', () => 
     'repo_url',
   ]);
 });
+
+test('a draft version is an ISO timestamp, null, or missing', () => {
+  assert.equal(draftSchema.parse({ version: '2026-12-02T10:00:00.123Z' }).version, '2026-12-02T10:00:00.123Z');
+  assert.equal(draftSchema.parse({ version: '2026-12-02T15:30:00.123+05:30' }).version, '2026-12-02T15:30:00.123+05:30');
+  assert.equal(draftSchema.parse({ version: null }).version, null);
+  assert.equal('version' in draftSchema.parse({}), false);
+  for (const version of ['yesterday', 1733130000000, '2026-12-02']) {
+    assert.equal(draftSchema.safeParse({ version }).success, false, String(version));
+  }
+});
