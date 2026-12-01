@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { allocateMemberId } from '@/lib/member-id';
 import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
-import { clientIp } from '@/lib/http';
+import { clientIp, retryAfterSeconds } from '@/lib/http';
 import { getEnv } from '@/lib/env';
 
 import { safeNext } from '@/lib/safe-next';
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
         status: 429,
         headers: {
           'Cache-Control': 'no-store',
-          'Retry-After': Math.ceil(rateLimitResult.resetMs / 1000).toString(),
+          'Retry-After': retryAfterSeconds(rateLimitResult.resetMs),
         },
       }
     );

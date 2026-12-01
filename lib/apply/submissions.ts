@@ -1,7 +1,7 @@
 import { Prisma, type Submission } from '@prisma/client';
 import type { Tx } from '@/lib/apply/db';
 import type { RepoRef } from '@/lib/github/repo-url';
-import { HttpError } from '@/lib/http';
+import { HttpError, tooManyRequests } from '@/lib/http';
 import { rateLimit } from '@/lib/rate-limit';
 
 export const BODY_LIMIT = 16 * 1024;
@@ -11,9 +11,8 @@ export const BODY_LIMIT = 16 * 1024;
 export const limitGitHubUse = (userId: string) => limitAccount('github-budget', userId, { rpm: 1, burst: 30 });
 
 export function limitAccount(action: string, userId: string, limit: { rpm: number; burst: number }) {
-  if (!rateLimit(`${action}:account:${userId}`, limit).allowed) {
-    throw new HttpError('rate_limited', 'Too many requests. Try again shortly.', 429);
-  }
+  const result = rateLimit(`${action}:account:${userId}`, limit);
+  if (!result.allowed) tooManyRequests(result.resetMs, 'Too many requests. Try again shortly.');
 }
 
 const closed = () => new HttpError('applications_closed', 'Applications are closed', 403);

@@ -122,10 +122,19 @@ export class HttpError extends Error {
     public readonly code: string,
     message: string,
     public readonly status: number,
-    public readonly details?: unknown
+    public readonly details?: unknown,
+    /** For 429: how long until the caller may retry. */
+    public readonly retryAfterMs?: number
   ) {
     super(message);
   }
+}
+
+/** Retry-After value: whole seconds, at least 1. */
+export const retryAfterSeconds = (ms: number) => String(Math.max(1, Math.ceil(ms / 1000)));
+
+export function tooManyRequests(resetMs: number, message = 'Too many requests'): never {
+  throw new HttpError('rate_limited', message, 429, undefined, resetMs);
 }
 
 export function unauthorized(message = 'Unauthorized'): never {
@@ -198,7 +207,7 @@ export function defineRoute<T, P = Record<string, string>>(
               status: 429,
               headers: {
                 'Cache-Control': 'no-store',
-                'Retry-After': Math.ceil(result.resetMs / 1000).toString(),
+                'Retry-After': retryAfterSeconds(result.resetMs),
                 'X-RateLimit-Remaining': '0',
               },
             }
@@ -238,7 +247,10 @@ export function defineRoute<T, P = Record<string, string>>(
     } catch (error) {
       if (error instanceof HttpError) {
         logger.warn('http_error', { requestId, code: error.code, status: error.status });
-        return fail(error.code, error.message, error.status, requestId, error.details);
+        const response = fail(error.code, error.message, error.status, requestId, error.details);
+        // Every limit refills at least one request a minute, so 60 s is a safe upper bound.
+        if (error.status === 429) response.headers.set('Retry-After', retryAfterSeconds(error.retryAfterMs ?? 60_000));
+        return response;
       }
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         const httpErr = handlePrismaError(error);
