@@ -97,7 +97,8 @@ export default function OnboardingClient({ googleName, profile }: Props) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name.trim() || undefined,
+          // Always sent, so the API refuses a blank name instead of it being dropped.
+          name: name.trim(),
           branch: branch || undefined,
           // ALUMNI is stored as year 5.
           year: year === "ALUMNI" ? 5 : parseInt(year, 10) || undefined,
