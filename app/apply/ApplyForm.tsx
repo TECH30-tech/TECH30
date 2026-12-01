@@ -268,15 +268,27 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
       </p>
 
       {submitted && (
-        <section ref={confirmation} tabIndex={-1} className="apply-confirm" aria-labelledby="apply-confirm-title">
-          <h2 id="apply-confirm-title" className="apply-label">SUBMISSION RECEIVED</h2>
+        <section
+          ref={confirmation}
+          tabIndex={-1}
+          className="apply-confirm"
+          aria-labelledby="apply-confirm-title"
+        >
+          <h2 id="apply-confirm-title" className="apply-label">
+            SUBMISSION RECEIVED
+          </h2>
           <p className="apply-id">{submission.submission_id}</p>
-          <p className="apply-label">STATUS: <strong>SUBMITTED</strong></p>
+          <p className="apply-label">
+            STATUS: <strong>SUBMITTED</strong>
+          </p>
         </section>
       )}
       {!open && !submitted && (
         <p className="apply-notice" role="status">
-          Applications are closed.{submission ? " This draft was not submitted." : " Nothing was submitted."}
+          Applications are closed.
+          {submission
+            ? " This draft was not submitted."
+            : " Nothing was submitted."}
         </p>
       )}
 
@@ -284,23 +296,39 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
         <div>
           <p className="apply-label">SUBMITTING AS</p>
           <p className="apply-name">{identity.name}</p>
-          {identity.line !== identity.name && <p className="apply-meta">{identity.line}</p>}
+          {identity.line !== identity.name && (
+            <p className="apply-meta">{identity.line}</p>
+          )}
         </div>
         <p className="apply-label" role="status">
-          {submitted ? "SUBMITTED" : saveText(autosave.status, autosave.savedAt, inBrowser)}
+          {submitted
+            ? "SUBMITTED"
+            : saveText(autosave.status, autosave.savedAt, inBrowser)}
         </p>
       </div>
 
       <section className="apply-step">
-        <span className="apply-numeral" aria-hidden="true">01</span>
+        <span className="apply-numeral" aria-hidden="true">
+          01
+        </span>
         <div>
-          <label className="apply-label" htmlFor="repo_url">GITHUB URL</label>
-          <p className="apply-help" id="repo_url-help">{"// a public repository you have committed to"}</p>
+          <label className="apply-label" htmlFor="repo_url">
+            GITHUB URL
+          </label>
+          <p className="apply-help" id="repo_url-help">
+            {"// a public repository of a project you built or contributed to"}
+          </p>
           {!linked && !readOnly && (
             <div className="apply-link">
               {/* A full navigation: this API route redirects to GitHub. */}
-              <a className="apply-button" href="/api/github/link">LINK GITHUB</a>
-              <p className="apply-help">{"// step one: prove which commits are yours. the field unlocks after."}</p>
+              <a className="apply-button" href="/api/github/link">
+                LINK GITHUB
+              </a>
+              <p className="apply-help">
+                {
+                  "// step one: prove which commits are yours. the field unlocks after."
+                }
+              </p>
             </div>
           )}
           <input
@@ -326,11 +354,22 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
             }}
           />
           {!readOnly && (
-            <div id="repo_url-status" className="apply-status" role="status" data-phase={linked ? repo.check.phase : "idle"}>
+            <div
+              id="repo_url-status"
+              className="apply-status"
+              role="status"
+              data-phase={linked ? repo.check.phase : "idle"}
+            >
               <span className="apply-chip">{linked ? chip : "LOCKED"}</span>
-              <span>{linked ? chipReason : "Link GitHub to enter a repository."}</span>
+              <span>
+                {linked ? chipReason : "Link GitHub to enter a repository."}
+              </span>
               {linked && repo.check.phase === "error" && repo.check.retry && (
-                <button type="button" className="apply-text-button" onClick={() => repo.commit(values.repo_url, true)}>
+                <button
+                  type="button"
+                  className="apply-text-button"
+                  onClick={() => repo.commit(values.repo_url, true)}
+                >
                   CHECK AGAIN
                 </button>
               )}
@@ -338,7 +377,8 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
           )}
           {linked && !readOnly && githubLogin && (
             <p className="apply-help">
-              {`// linked as ${githubLogin} · `}<a href="/api/github/link">relink</a>
+              {`// linked as ${githubLogin} · `}
+              <a href="/api/github/link">relink</a>
             </p>
           )}
           {found && <Evidence {...found} inBrowser={inBrowser} />}
@@ -350,10 +390,16 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
         const over = length - ANSWER_MAX;
         return (
           <section className="apply-step" key={field}>
-            <span className="apply-numeral" aria-hidden="true">{number}</span>
+            <span className="apply-numeral" aria-hidden="true">
+              {number}
+            </span>
             <div>
-              <label className="apply-label" htmlFor={field}>{label}</label>
-              <p className="apply-help" id={`${field}-help`}>{help}</p>
+              <label className="apply-label" htmlFor={field}>
+                {label}
+              </label>
+              <p className="apply-help" id={`${field}-help`}>
+                {help}
+              </p>
               <textarea
                 id={field}
                 className="apply-input"
@@ -365,8 +411,14 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
                 aria-invalid={!readOnly && over > 0}
                 onChange={(e) => update(field, e.target.value)}
               />
-              <p id={`${field}-count`} className="apply-count" aria-live="polite" data-over={over > 0}>
-                {length}/{ANSWER_MAX} · {over > 0 ? `OVER BY ${over}, NOT SAVED` : `MIN ${ANSWER_MIN}`}
+              <p
+                id={`${field}-count`}
+                className="apply-count"
+                aria-live="polite"
+                data-over={over > 0}
+              >
+                {length}/{ANSWER_MAX} ·{" "}
+                {over > 0 ? `OVER BY ${over}, NOT SAVED` : `MIN ${ANSWER_MIN}`}
               </p>
             </div>
           </section>
@@ -374,11 +426,17 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
       })}
 
       <footer className="apply-footer">
-        <p className="apply-label">{"SUBMIT IS FINAL // OPEN UNTIL DEADLINE"}</p>
+        <p className="apply-label">
+          {"SUBMIT IS FINAL // OPEN UNTIL DEADLINE"}
+        </p>
         {!readOnly && (
           <div className="apply-actions">
             {confirming && (
-              <button type="button" className="apply-button apply-button-quiet" onClick={cancelSubmit}>
+              <button
+                type="button"
+                className="apply-button apply-button-quiet"
+                onClick={cancelSubmit}
+              >
                 CANCEL
               </button>
             )}
@@ -390,16 +448,26 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               aria-describedby="apply-missing"
               onClick={(e) => pressSubmit(e.timeStamp)}
               onKeyDown={(e) => {
-                if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+                if (e.repeat && (e.key === "Enter" || e.key === " "))
+                  e.preventDefault();
               }}
             >
-              {submitting ? "CHECKING…" : confirming ? "CONFIRM · FINAL" : "SUBMIT →"}
+              {submitting
+                ? "CHECKING…"
+                : confirming
+                  ? "CONFIRM · FINAL"
+                  : "SUBMIT →"}
             </button>
           </div>
         )}
       </footer>
       {/* Announced by screen readers when it changes. */}
-      <p id="apply-missing" className="apply-help" role="status" aria-live="polite">
+      <p
+        id="apply-missing"
+        className="apply-help"
+        role="status"
+        aria-live="polite"
+      >
         {confirming
           ? "// submitting is final: you cannot edit afterwards. press confirm, or cancel (escape)."
           : !readOnly && missing.length > 0
