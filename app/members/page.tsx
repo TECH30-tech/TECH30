@@ -349,7 +349,7 @@ function FilterRow({
       </span>
       {active && (
         <Link
-          href={href({ [param]: undefined })}
+          href={href({ [param]: undefined, page: undefined })}
           className="t30-filter-chip"
           style={{
             fontSize: 10,
@@ -365,12 +365,13 @@ function FilterRow({
           Clear
         </Link>
       )}
+      {/* A new filter starts at page 1. Search drops it too: the form sends no page. */}
       {options.map((option) => {
         const isActive = active?.toLowerCase() === option.toLowerCase();
         return (
           <Link
             key={option}
-            href={href({ [param]: isActive ? undefined : option })}
+            href={href({ [param]: isActive ? undefined : option, page: undefined })}
             aria-pressed={isActive}
             className={isActive ? "t30-filter-chip-active" : "t30-filter-chip"}
             style={{
