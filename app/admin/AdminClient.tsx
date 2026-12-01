@@ -170,6 +170,10 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
     return row.status === MemberStatus.pending && row.id !== currentUserId && !row.isOwner;
   }
 
+  function clearError() {
+    setFeedback((f) => (f?.type === "err" ? null : f));
+  }
+
   function openAwardDialog(row: AdminProfile) {
     setAwardTarget(row);
     setPoints("10");
@@ -181,6 +185,7 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
     setAwardTarget(null);
     setPoints("");
     setReason("");
+    clearError();
   }
 
   function openDeleteDialog(row: AdminProfile) {
@@ -192,6 +197,7 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
   function closeDeleteDialog() {
     setDeleteTarget(null);
     setDeleteConfirm("");
+    clearError();
   }
 
   async function submitDelete() {
@@ -268,6 +274,21 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
     }
   }
 
+  // Rendered once: inside the open dialog, otherwise on the page.
+  const feedbackLine = feedback && (
+    <div
+      role={feedback.type === "ok" ? "status" : "alert"}
+      style={{
+        marginBottom: 18,
+        fontSize: 11,
+        letterSpacing: "0.12em",
+        color: feedback.type === "ok" ? "rgba(233,231,224,0.7)" : "oklch(0.70 0.20 32)",
+      }}
+    >
+      {feedback.text}
+    </div>
+  );
+
   return (
     <main
       style={{
@@ -340,18 +361,7 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
           ))}
         </div>
 
-        {feedback && (
-          <div
-            style={{
-              marginBottom: 18,
-              fontSize: 11,
-              letterSpacing: "0.12em",
-              color: feedback.type === "ok" ? "rgba(233,231,224,0.7)" : "oklch(0.70 0.20 32)",
-            }}
-          >
-            {feedback.text}
-          </div>
-        )}
+        {!awardTarget && !deleteTarget && feedbackLine}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {filtered.length === 0 && (
@@ -703,6 +713,8 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
               />
             </div>
 
+            {feedbackLine}
+
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button
                 type="button"
@@ -806,6 +818,8 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
                 marginBottom: 22,
               }}
             />
+
+            {feedbackLine}
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button
