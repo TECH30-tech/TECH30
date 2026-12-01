@@ -35,7 +35,16 @@ export async function linkGitHub(page: Page, github: GitHub, account?: Account) 
 
 /** Types a repository and waits until it is verified. */
 export async function verifyRepo(page: Page, repoUrl: string) {
-  await page.getByLabel("GITHUB URL").fill(repoUrl);
+  const input = page.getByLabel("GITHUB URL");
+  // Before the page hydrates, a fill changes the DOM but fires no handler (and React
+  // later resets the field). Retry until the app has sent its repository check.
+  await expect(async () => {
+    await input.fill("");
+    await Promise.all([
+      page.waitForResponse((response) => /\/api\/apply\/repo-check/.test(response.url()), { timeout: 3000 }),
+      input.fill(repoUrl),
+    ]);
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByText("VERIFIED", { exact: true })).toBeVisible();
 }
 
