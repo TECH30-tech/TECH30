@@ -233,6 +233,7 @@ model Submission {
   repoOwner      String?   @map("repo_owner")
   repoName       String?   @map("repo_name")
   repoSnapshot   Json?     @map("repo_snapshot")
+  liveProjectUrl String?   @map("live_project_url")
   parts          String?
   hardestProblem String?   @map("hardest_problem")
   status         String    @default("draft")
