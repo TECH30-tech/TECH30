@@ -97,9 +97,11 @@ export default function OnboardingClient({ googleName, profile }: Props) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name.trim() || undefined,
+          // Always sent, so the API refuses a blank name instead of it being dropped.
+          name: name.trim(),
           branch: branch || undefined,
-          year: year ? parseInt(year.replace(/\D/g, ""), 10) || undefined : undefined,
+          // ALUMNI is stored as year 5.
+          year: year === "ALUMNI" ? 5 : parseInt(year, 10) || undefined,
           role: role || undefined,
         }),
       });
@@ -186,7 +188,8 @@ export default function OnboardingClient({ googleName, profile }: Props) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="YOUR DESIGNATION"
-              required
+              // Not `required`: the browser's own bubble would replace our message.
+              aria-required
               autoFocus
               style={{
                 width: "100%",

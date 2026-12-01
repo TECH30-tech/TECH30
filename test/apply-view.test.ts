@@ -4,6 +4,7 @@ import {
   changedFields,
   identityLine,
   isDeliberateConfirm,
+  liveUrlError,
   percent,
   relativeTime,
   repoKey,
@@ -28,6 +29,24 @@ test('autosave sends only changed fields the server will accept', () => {
   assert.deepEqual(changedFields({ ...saved, parts: 'x'.repeat(401), hardest_problem: 'ok' }, saved), {
     hardest_problem: 'ok',
   });
+});
+
+test('autosave leaves out an invalid live URL and keeps the other fields', () => {
+  for (const live_project_url of ['htt', 'http://x.com', 'javascript:alert(1)', 'not a url']) {
+    assert.deepEqual(changedFields({ ...saved, live_project_url, parts: 'new' }, saved), { parts: 'new' }, live_project_url);
+    assert.equal(liveUrlError(live_project_url), 'Use an HTTPS link', live_project_url);
+  }
+  assert.deepEqual(changedFields({ ...saved, live_project_url: 'https://x.com', parts: 'new' }, saved), {
+    parts: 'new',
+    live_project_url: 'https://x.com',
+  });
+  // Clearing is valid: '' and spaces are sent so the server clears the field.
+  const stored = { ...saved, live_project_url: 'https://x.com' };
+  assert.deepEqual(changedFields({ ...stored, live_project_url: '' }, stored), { live_project_url: '' });
+  assert.deepEqual(changedFields({ ...stored, live_project_url: '  ' }, stored), { live_project_url: '  ' });
+  assert.equal(liveUrlError(''), null);
+  assert.equal(liveUrlError(' https://x.com '), null);
+  assert.equal(liveUrlError(`https://x.com/${'a'.repeat(2048)}`) !== null, true);
 });
 
 test('evidence formatting', () => {

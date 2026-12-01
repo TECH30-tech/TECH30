@@ -12,6 +12,7 @@ import { EditDrawer, YEAR_OPTS, type FormState } from "./EditDrawer";
 import { SummaryText } from "./SummaryText";
 import { ResumeLink } from "../components/ResumeLink";
 import { resumeUrlError, safeResumeUrl } from "@/lib/resume-link";
+import { linkError } from "@/lib/profile-link";
 import type { ProfileJson } from "@/lib/profile";
 import "./profile.css";
 
@@ -50,7 +51,7 @@ function toForm(p: ProfileJson): FormState {
     headline: p.headline || "",
     bio: p.bio || "",
     branch: p.branch || "",
-    year: p.year && p.year >= 1 && p.year <= 4 ? YEAR_OPTS[p.year - 1] : "",
+    year: p.year ? (YEAR_OPTS[p.year - 1] ?? "") : "",
     role: p.role || "",
     links: p.links || [],
     resumeUrl: p.resume_url || "",
@@ -175,14 +176,19 @@ export default function ProfileClient({
     }
 
     const resumeUrl = base.resumeUrl.trim();
-    const resumeError = resumeUrl ? resumeUrlError(resumeUrl) : null;
-    if (resumeError) {
-      setSaveError(resumeError);
+    const links = base.links.map((l) => l.trim());
+    // Checked here, before empty rows are dropped, so the number matches the row on screen.
+    const fieldError =
+      (resumeUrl ? resumeUrlError(resumeUrl) : null) ??
+      links.map((l, i) => (l ? linkError(l, i + 1) : null)).find(Boolean);
+    if (fieldError) {
+      setSaveError(fieldError);
       setSaveState("error");
       return null;
     }
 
-    const yearNum = base.year && base.year !== "ALUMNI" ? parseInt(base.year, 10) || null : null;
+    // ALUMNI is the fifth option and is stored as year 5.
+    const yearNum = YEAR_OPTS.indexOf(base.year) + 1;
     const payload: Record<string, unknown> = { name };
     if (base.headline.trim()) payload.headline = base.headline.trim();
     else payload.headline = null;
@@ -194,7 +200,7 @@ export default function ProfileClient({
     else payload.year = null;
     if (base.role) payload.role = base.role;
     else payload.role = null;
-    if (base.links !== undefined) payload.links = base.links.map((l) => l.trim()).filter(Boolean);
+    payload.links = links.filter(Boolean);
     if (override?.customSigil !== undefined) payload.custom_sigil = override.customSigil;
     payload.resume_url = resumeUrl || null;
 
@@ -507,9 +513,12 @@ export default function ProfileClient({
         isOpen={editorOpen}
         defaultSigil={hashSigilRef.current}
         onSave={(newSigil) => {
+          const previous = sigilCells;
           setSigilCells(newSigil);
           // Saved values only: unsaved field edits stay unsaved.
-          saveProfile({ ...savedForm, customSigil: newSigil });
+          saveProfile({ ...savedForm, customSigil: newSigil }).then((saved) => {
+            if (!saved) setSigilCells(previous);
+          });
           setEditorOpen(false);
         }}
         onClose={() => setEditorOpen(false)}

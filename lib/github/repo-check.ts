@@ -2,8 +2,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { RepoRef } from '@/lib/github/repo-url';
+import { githubApiUrl } from '@/lib/github/urls';
 
-const API = 'https://api.github.com';
 const TIMEOUT_MS = 8_000;
 const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX = 1_000;
@@ -105,7 +105,7 @@ async function get<T>(path: string, token: string, schema: z.ZodType<T>, options
   let res: Response;
   let data: T | null = null;
   try {
-    res = await fetch(API + path, {
+    res = await fetch(githubApiUrl() + path, {
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,

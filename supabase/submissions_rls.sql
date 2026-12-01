@@ -28,8 +28,8 @@ REVOKE ALL ON public.submissions, public.apply_config FROM anon, authenticated;
 
 GRANT SELECT ON public.apply_config, public.submissions TO authenticated;
 -- github_login, github_id, repo_snapshot, status and submitted_at are server-only: not granted.
-GRANT INSERT (user_id, cycle, repo_owner, repo_name, parts, hardest_problem) ON public.submissions TO authenticated;
-GRANT UPDATE (repo_owner, repo_name, parts, hardest_problem) ON public.submissions TO authenticated;
+GRANT INSERT (user_id, cycle, repo_owner, repo_name, parts, hardest_problem, live_project_url) ON public.submissions TO authenticated;
+GRANT UPDATE (repo_owner, repo_name, parts, hardest_problem, live_project_url) ON public.submissions TO authenticated;
 
 DROP POLICY IF EXISTS apply_config_read ON public.apply_config;
 CREATE POLICY apply_config_read ON public.apply_config

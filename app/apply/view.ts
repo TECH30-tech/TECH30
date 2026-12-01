@@ -1,6 +1,7 @@
 // Pure helpers for the /apply form.
 import { ANSWER_MAX, answerLength } from '@/lib/apply/limits';
 import { parseRepoUrl } from '@/lib/github/repo-url';
+import { liveProjectUrl } from '@/lib/validations/apply';
 
 export interface Fields {
   repo_url: string;
@@ -42,8 +43,24 @@ export function changedFields(current: Fields, saved: Fields): Partial<Fields> {
   for (const field of ['parts', 'hardest_problem'] as const) {
     if (current[field] !== saved[field] && answerLength(current[field]) <= ANSWER_MAX) changed[field] = current[field];
   }
-  if (current.live_project_url !== saved.live_project_url) changed.live_project_url = current.live_project_url;
+  if (current.live_project_url !== saved.live_project_url && !liveUrlError(current.live_project_url)) {
+    changed.live_project_url = current.live_project_url;
+  }
   return changed;
+}
+
+/** Why the server would refuse this live URL; null when it is empty or valid. */
+export function liveUrlError(url: string): string | null {
+  if (!url.trim()) return null;
+  const parsed = liveProjectUrl.safeParse(url);
+  return parsed.success ? null : (parsed.error.issues[0]?.message ?? 'Invalid link');
+}
+
+/** True while a field holds something `changedFields` never sends. */
+export function hasRefusedField(f: Fields): boolean {
+  const url = f.repo_url.trim();
+  if (url && !repoKey(url)) return true;
+  return [f.parts, f.hardest_problem].some((answer) => answerLength(answer) > ANSWER_MAX);
 }
 
 export function topLanguages(languages: Record<string, number>): string {

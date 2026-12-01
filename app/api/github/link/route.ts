@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { githubOAuthConfig, STATE_COOKIE, STATE_COOKIE_PATH } from '@/lib/github/oauth';
+import { githubOAuthUrl } from '@/lib/github/urls';
 import { getEnv } from '@/lib/env';
 import { rateLimit } from '@/lib/rate-limit';
 import { getSessionUser } from '@/lib/supabase/server';
@@ -22,7 +23,7 @@ export async function GET() {
   if (!config) return redirect('/apply?github=unavailable');
 
   const state = crypto.randomUUID();
-  const authorize = new URL('https://github.com/login/oauth/authorize');
+  const authorize = new URL(`${githubOAuthUrl()}/login/oauth/authorize`);
   authorize.search = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
