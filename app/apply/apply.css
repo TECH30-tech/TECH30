@@ -17,6 +17,9 @@ html:has(.apply-page) { --bg: #262b38; } /* the shared ground, in this page's sl
 .apply-label {
   font-size: 12px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.2em; color: var(--apply-muted);
 }
+.apply-field-label-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; }
+.apply-linked, .apply-optional { font-size: 12px; color: var(--apply-muted); }
+.apply-linked a { color: var(--apply-text); }
 .apply-help { font-size: 12px; color: var(--apply-muted); margin: 6px 0 10px; }
 .apply-help a { color: var(--apply-text); }
 

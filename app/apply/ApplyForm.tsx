@@ -295,7 +295,14 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
       <section className="apply-step">
         <span className="apply-numeral" aria-hidden="true">01</span>
         <div>
-          <label className="apply-label" htmlFor="repo_url">GITHUB URL</label>
+          <div className="apply-field-label-row">
+            <label className="apply-label" htmlFor="repo_url">GITHUB URL</label>
+            {linked && !readOnly && githubLogin && (
+              <span className="apply-linked">
+                {`linked as ${githubLogin} · `}<a href="/api/github/link">relink</a>
+              </span>
+            )}
+          </div>
           <p className="apply-help" id="repo_url-help">{"// a public repository you have committed to"}</p>
           {!linked && !readOnly && (
             <div className="apply-link">
@@ -326,10 +333,10 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               if (!readOnly && linked) repo.commit(values.repo_url, true);
             }}
           />
-          {!readOnly && (
-            <div id="repo_url-status" className="apply-status" role="status" data-phase={linked ? repo.check.phase : "idle"}>
-              <span className="apply-chip">{linked ? chip : "LOCKED"}</span>
-              <span>{linked ? chipReason : "Link GitHub to enter a repository."}</span>
+          {!readOnly && repo.check.phase !== "idle" && (
+            <div id="repo_url-status" className="apply-status" role="status" data-phase={repo.check.phase}>
+              <span className="apply-chip">{chip}</span>
+              <span>{chipReason}</span>
               {linked && repo.check.phase === "error" && repo.check.retry && (
                 <button type="button" className="apply-text-button" onClick={() => repo.commit(values.repo_url, true)}>
                   CHECK AGAIN
@@ -337,14 +344,11 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               )}
             </div>
           )}
-          {linked && !readOnly && githubLogin && (
-            <p className="apply-help">
-              {`// linked as ${githubLogin} · `}<a href="/api/github/link">relink</a>
-            </p>
-          )}
           <div className="apply-live-field">
-            <label className="apply-label" htmlFor="live_project_url">LIVE PROJECT URL</label>
-            <p className="apply-help" id="live_project_url-help">{"// optional · a link to the project running live"}</p>
+            <div className="apply-field-label-row">
+              <label className="apply-label" htmlFor="live_project_url">LIVE PROJECT URL</label>
+              <span className="apply-optional" id="live_project_url-help">OPTIONAL</span>
+            </div>
             <input
               id="live_project_url"
               className="apply-input"
