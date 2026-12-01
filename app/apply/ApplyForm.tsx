@@ -10,6 +10,7 @@ import {
   clockTime,
   hasRefusedField,
   isDeliberateConfirm,
+  liveUrlError,
   percent,
   relativeTime,
   repoKey,
@@ -179,6 +180,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
   }
 
   const verified = repo.check.phase === "verified" && repo.check.key === repoKey(values.repo_url);
+  const liveError = readOnly ? null : liveUrlError(values.live_project_url);
   const missing = [
     !linked && "link GitHub",
     linked && !verified && "verify your repository",
@@ -186,6 +188,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
       const n = answerLength(values[field]);
       return (n < ANSWER_MIN || n > ANSWER_MAX) && `${label.toLowerCase()}: ${ANSWER_MIN}-${ANSWER_MAX} characters`;
     }),
+    liveError && `live project url: ${liveError}`,
   ].filter(Boolean);
   const canSubmit = !readOnly && !submitting && missing.length === 0;
   const confirming = canSubmit && armedAt !== null;
@@ -391,9 +394,14 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               placeholder="https://your-project.example"
               value={values.live_project_url}
               readOnly={readOnly}
-              aria-describedby="live_project_url-help"
+              aria-describedby="live_project_url-help live_project_url-error"
+              aria-invalid={liveError !== null}
               onChange={(e) => update("live_project_url", e.target.value)}
             />
+            {/* The rest of the draft still saves; only this field waits. */}
+            <p className="apply-help" id="live_project_url-error" aria-live="polite" hidden={!liveError}>
+              {liveError}
+            </p>
             {submitted && submission.live_project_url && (
               <p className="apply-help"><a href={submission.live_project_url} target="_blank" rel="noreferrer">OPEN LIVE PROJECT ↗</a></p>
             )}
