@@ -13,6 +13,7 @@ const answer = z
 const finalAnswer = answer.refine((value) => length(value) >= ANSWER_MIN, `Write at least ${ANSWER_MIN} characters`);
 
 const repoUrl = repoCheckSchema.shape.repo_url;
+const liveProjectUrl = z.string().trim().max(2048).url().refine((value) => value.startsWith('https://'), 'Use an HTTPS link');
 // '' and null clear a draft field; a missing key leaves it as it is.
 const clearable = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (typeof value === 'string' && !value.trim() ? null : value), schema.nullable()).optional();
@@ -20,12 +21,14 @@ const clearable = <T extends z.ZodType>(schema: T) =>
 // Unknown keys (stats, status, cycle, github_login, …) are stripped by both schemas.
 export const draftSchema = z.object({
   repo_url: clearable(repoUrl),
+  live_project_url: clearable(liveProjectUrl),
   parts: clearable(answer),
   hardest_problem: clearable(answer),
 });
 
 export const submitSchema = z.object({
   repo_url: repoUrl,
+  live_project_url: clearable(liveProjectUrl),
   parts: finalAnswer,
   hardest_problem: finalAnswer,
 });

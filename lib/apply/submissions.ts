@@ -36,13 +36,14 @@ export interface DraftFields {
   repo?: RepoRef | null;
   parts?: string | null;
   hardestProblem?: string | null;
+  liveProjectUrl?: string | null;
 }
 
 // The submissions columns under their Prisma names, for raw queries.
 export const SUBMISSION_COLUMNS = Prisma.sql`
   s.id::text AS id, s.user_id::text AS "userId", s.cycle, s.github_login AS "githubLogin", s.github_id AS "githubId",
   s.repo_owner AS "repoOwner", s.repo_name AS "repoName", s.repo_snapshot AS "repoSnapshot", s.parts,
-  s.hardest_problem AS "hardestProblem", s.status, s.submitted_at AS "submittedAt", s.created_at AS "createdAt",
+  s.hardest_problem AS "hardestProblem", s.live_project_url AS "liveProjectUrl", s.status, s.submitted_at AS "submittedAt", s.created_at AS "createdAt",
   s.updated_at AS "updatedAt"`;
 
 /**
@@ -51,20 +52,22 @@ export const SUBMISSION_COLUMNS = Prisma.sql`
  * late writes. Returns the stored row.
  */
 export async function saveDraft(tx: Tx, userId: string, fields: DraftFields): Promise<Submission> {
-  const { repo, parts, hardestProblem } = fields;
+  const { repo, parts, hardestProblem, liveProjectUrl } = fields;
   let rows: Submission[];
   try {
     rows = await tx.$queryRaw<Submission[]>`
-      INSERT INTO submissions AS s (user_id, cycle, repo_owner, repo_name, parts, hardest_problem)
+      INSERT INTO submissions AS s (user_id, cycle, repo_owner, repo_name, parts, hardest_problem, live_project_url)
       SELECT ${userId}::uuid, c.cycle, ${repo?.owner ?? null}, ${repo?.name ?? null},
-             ${parts ?? null}, ${hardestProblem ?? null}
+             ${parts ?? null}, ${hardestProblem ?? null}, ${liveProjectUrl ?? null}
       FROM apply_config c
       ON CONFLICT (user_id, cycle) DO UPDATE SET
         repo_owner = CASE WHEN ${repo !== undefined}::boolean THEN excluded.repo_owner ELSE s.repo_owner END,
         repo_name = CASE WHEN ${repo !== undefined}::boolean THEN excluded.repo_name ELSE s.repo_name END,
         parts = CASE WHEN ${parts !== undefined}::boolean THEN excluded.parts ELSE s.parts END,
         hardest_problem = CASE WHEN ${hardestProblem !== undefined}::boolean
-          THEN excluded.hardest_problem ELSE s.hardest_problem END
+          THEN excluded.hardest_problem ELSE s.hardest_problem END,
+        live_project_url = CASE WHEN ${liveProjectUrl !== undefined}::boolean
+          THEN excluded.live_project_url ELSE s.live_project_url END
       WHERE s.status = 'draft'
       RETURNING ${SUBMISSION_COLUMNS}`;
   } catch (error) {
@@ -94,6 +97,7 @@ export function toSubmissionJson(row: Submission) {
     repo_url: row.repoOwner && row.repoName ? `https://github.com/${row.repoOwner}/${row.repoName}` : null,
     parts: row.parts,
     hardest_problem: row.hardestProblem,
+    live_project_url: row.liveProjectUrl,
     repo_snapshot: row.repoSnapshot,
     submitted_at: row.submittedAt?.toISOString() ?? null,
     updated_at: row.updatedAt.toISOString(),

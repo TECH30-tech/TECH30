@@ -23,6 +23,7 @@ export const PUT = defineRoute(async ({ request, user }) => {
       repo: input.repo_url,
       parts: input.parts,
       hardestProblem: input.hardest_problem,
+      liveProjectUrl: input.live_project_url,
     });
     return { submission: toSubmissionJson(row) };
   });
