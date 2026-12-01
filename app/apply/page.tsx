@@ -4,6 +4,7 @@ import { FaintBackdrop } from "@/app/components/FaintBackdrop";
 import { Navbar } from "@/app/components/Navbar";
 import { readApplyState } from "@/lib/apply/state";
 import { prisma } from "@/lib/prisma";
+import { isActiveAdmin } from "@/lib/guards";
 import { getSessionUser } from "@/lib/supabase/server";
 import { ApplyForm } from "./ApplyForm";
 import { identityLine } from "./view";
@@ -43,6 +44,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
       githubId: true,
       isAdmin: true,
       isOwner: true,
+      status: true,
     },
   });
   // Signing in again creates a missing profile.
@@ -53,7 +55,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <Navbar isAdmin={profile.isAdmin || profile.isOwner} />
+      <Navbar isAdmin={isActiveAdmin(profile)} />
       <FaintBackdrop atmosphere="grain" />
       <main className="apply-page">
         <ApplyForm

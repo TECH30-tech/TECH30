@@ -1,13 +1,23 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/http';
 
+interface AdminCheck {
+  isAdmin: boolean;
+  isOwner: boolean;
+  status: string;
+}
+
+// Owners always count; admins lose their powers while pending.
+export const isActiveAdmin = (p: AdminCheck | null | undefined): boolean =>
+  !!p && (p.isOwner || (p.isAdmin && p.status !== 'pending'));
+
 export async function getIsAdmin(userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
   const profile = await prisma.profile.findUnique({
     where: { id: userId },
-    select: { isAdmin: true, isOwner: true },
+    select: { isAdmin: true, isOwner: true, status: true },
   });
-  return profile?.isAdmin || profile?.isOwner || false;
+  return isActiveAdmin(profile);
 }
 
 export async function requireAdmin(userId: string | null | undefined): Promise<void> {
@@ -16,9 +26,9 @@ export async function requireAdmin(userId: string | null | undefined): Promise<v
   }
   const profile = await prisma.profile.findUnique({
     where: { id: userId },
-    select: { isAdmin: true, isOwner: true },
+    select: { isAdmin: true, isOwner: true, status: true },
   });
-  if (!profile || (!profile.isAdmin && !profile.isOwner)) {
+  if (!isActiveAdmin(profile)) {
     notFound();
   }
 }
