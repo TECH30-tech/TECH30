@@ -126,6 +126,8 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
   const submitButton = useRef<HTMLButtonElement>(null);
   const confirmation = useRef<HTMLElement>(null);
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  // Fields the visitor has edited on this page.
+  const touched = useRef(new Set<keyof Fields>());
 
   const submitted = submission?.status === "submitted";
   const readOnly = submitted || !open;
@@ -133,21 +135,26 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
   const router = useRouter();
   const signedOut = () => router.push(SIGN_IN);
 
-  // Submitted from another tab or device: show what the server holds.
+  // Saved or submitted from another tab or device: show what the server holds.
   async function showStoredSubmission() {
     const json = await fetch("/api/apply/draft")
       .then((r) => r.json())
       .catch(() => null);
     const stored: SubmissionJson | null | undefined = json?.data?.submission;
     if (!stored) return window.location.reload();
+    const fields = toFields(stored);
     setSubmission(stored);
-    setValues(toFields(stored));
-    setNotice("You have already submitted for this cycle.");
+    setValues(fields);
+    if (stored.status === "submitted") return setNotice("You have already submitted for this cycle.");
+    autosave.reset(fields, stored.updated_at);
+    if (linked && fields.repo_url !== values.repo_url) repo.typed(fields.repo_url);
+    setNotice("A newer draft was saved elsewhere. It is shown now.");
   }
 
   const autosave = useAutosave(toFields(state.submission), state.submission?.updated_at ?? null, {
     onClosed: () => setOpen(false),
     onAlreadySubmitted: () => void showStoredSubmission(),
+    onDraftChanged: () => void showStoredSubmission(),
     onSignedOut: signedOut,
   });
   const repo = useRepoCheck({ onUnlinked: () => setLinked(false), onSignedOut: signedOut });
@@ -161,6 +168,36 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
     return () => clearTimeout(timer);
   }, [commit, restoredUrl, githubLogin, state]);
 
+  // A save sent while the previous page was closing can land after this page was rendered.
+  const { reset } = autosave;
+  useEffect(() => {
+    if (!state.open || state.submission?.status === "submitted") return;
+    let live = true;
+    void fetch("/api/apply/draft")
+      .then((r) => r.json())
+      .then((json) => {
+        const stored: SubmissionJson | null | undefined = json?.data?.submission;
+        if (!live || stored?.status !== "draft" || stored.updated_at === state.submission?.updated_at) return;
+        const fresh = toFields(stored);
+        if (!touched.current.size) {
+          setValues(fresh);
+          reset(fresh, stored.updated_at);
+          if (githubLogin !== null && fresh.repo_url !== restoredUrl) commit(fresh.repo_url);
+          return;
+        }
+        // Edited fields stay; the version is kept, so a save of stale text is still refused.
+        setValues((now) => {
+          const next = { ...now };
+          for (const key of Object.keys(fresh) as (keyof Fields)[]) if (!touched.current.has(key)) next[key] = fresh[key];
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [commit, reset, restoredUrl, githubLogin, state]);
+
   // Drop ?github=… so a reload does not repeat the message.
   useEffect(() => {
     if (window.location.search) window.history.replaceState(null, "", "/apply");
@@ -171,6 +208,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
   }, [submitted]);
 
   function update(field: keyof Fields, value: string) {
+    touched.current.add(field);
     const next = { ...values, [field]: value };
     setValues(next);
     setSubmitError("");

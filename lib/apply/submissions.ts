@@ -38,6 +38,12 @@ export interface DraftFields {
   liveProjectUrl?: string | null;
 }
 
+/**
+ * updated_at of the draft the caller loaded, or null if it loaded none. A newer
+ * stored draft refuses the write. undefined skips the check.
+ */
+export type DraftVersion = string | null | undefined;
+
 // The submissions columns under their Prisma names, for raw queries.
 export const SUBMISSION_COLUMNS = Prisma.sql`
   s.id::text AS id, s.user_id::text AS "userId", s.cycle, s.github_login AS "githubLogin", s.github_id AS "githubId",
@@ -50,7 +56,12 @@ export const SUBMISSION_COLUMNS = Prisma.sql`
  * Run it inside asAccount: RLS refuses other accounts' rows, other cycles and
  * late writes. Returns the stored row.
  */
-export async function saveDraft(tx: Tx, userId: string, fields: DraftFields): Promise<Submission> {
+export async function saveDraft(
+  tx: Tx,
+  userId: string,
+  fields: DraftFields,
+  version?: DraftVersion,
+): Promise<Submission> {
   const { repo, parts, hardestProblem, liveProjectUrl } = fields;
   let rows: Submission[];
   try {
@@ -68,6 +79,9 @@ export async function saveDraft(tx: Tx, userId: string, fields: DraftFields): Pr
         live_project_url = CASE WHEN ${liveProjectUrl !== undefined}::boolean
           THEN excluded.live_project_url ELSE s.live_project_url END
       WHERE s.status = 'draft'
+        -- updated_at keeps microseconds; the version sent to clients has milliseconds.
+        AND (${version === undefined}::boolean
+          OR date_trunc('milliseconds', s.updated_at) <= ${version ?? null}::timestamptz)
       RETURNING ${SUBMISSION_COLUMNS}`;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -79,8 +93,11 @@ export async function saveDraft(tx: Tx, userId: string, fields: DraftFields): Pr
     throw error;
   }
   if (rows[0]) return rows[0];
-  // Nothing written: either no cycle is configured, or the row is no longer a draft.
+  // Nothing written: no cycle is configured, the row is no longer a draft, or it is newer than the caller's.
   if (!(await readWindow(tx))) throw closed();
+  const [stored] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT s.status FROM submissions s JOIN apply_config c ON c.cycle = s.cycle WHERE s.user_id = ${userId}::uuid`;
+  if (stored?.status === 'draft') throw new HttpError('draft_changed', 'A newer draft was saved elsewhere', 409);
   throw new HttpError('already_submitted', 'You have already submitted for this cycle', 409);
 }
 

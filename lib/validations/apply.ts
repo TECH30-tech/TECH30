@@ -26,6 +26,8 @@ export const draftSchema = z.object({
   live_project_url: clearable(liveProjectUrl),
   parts: clearable(answer),
   hardest_problem: clearable(answer),
+  // updated_at of the draft the page loaded; null when it loaded none. Missing skips the check.
+  version: z.iso.datetime({ offset: true }).nullable().optional(),
 });
 
 export const submitSchema = z.object({
