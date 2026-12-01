@@ -12,6 +12,7 @@ import { EditDrawer, YEAR_OPTS, type FormState } from "./EditDrawer";
 import { SummaryText } from "./SummaryText";
 import { ResumeLink } from "../components/ResumeLink";
 import { resumeUrlError, safeResumeUrl } from "@/lib/resume-link";
+import { linkError } from "@/lib/profile-link";
 import type { ProfileJson } from "@/lib/profile";
 import "./profile.css";
 
@@ -175,9 +176,13 @@ export default function ProfileClient({
     }
 
     const resumeUrl = base.resumeUrl.trim();
-    const resumeError = resumeUrl ? resumeUrlError(resumeUrl) : null;
-    if (resumeError) {
-      setSaveError(resumeError);
+    const links = base.links.map((l) => l.trim());
+    // Checked here, before empty rows are dropped, so the number matches the row on screen.
+    const fieldError =
+      (resumeUrl ? resumeUrlError(resumeUrl) : null) ??
+      links.map((l, i) => (l ? linkError(l, i + 1) : null)).find(Boolean);
+    if (fieldError) {
+      setSaveError(fieldError);
       setSaveState("error");
       return null;
     }
@@ -195,7 +200,7 @@ export default function ProfileClient({
     else payload.year = null;
     if (base.role) payload.role = base.role;
     else payload.role = null;
-    if (base.links !== undefined) payload.links = base.links.map((l) => l.trim()).filter(Boolean);
+    payload.links = links.filter(Boolean);
     if (override?.customSigil !== undefined) payload.custom_sigil = override.customSigil;
     payload.resume_url = resumeUrl || null;
 
