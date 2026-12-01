@@ -180,6 +180,39 @@ test("APPLY-004 leaving before autosave fires", async ({ createUser }) => {
   }
 });
 
+test("APPLY-004 a stale page does not overwrite newer saved text (SB-30)", async ({ createUser }) => {
+  const [a, b, c] = ["A", "B", "C"].map((letter) => `${PARTS} Text ${letter}.`);
+  const named = (value?: string | null) => ({ [a]: "A", [b]: "B", [c]: "C" })[value ?? ""] ?? JSON.stringify(value);
+  const user = await createUser();
+  const { page } = user;
+  const parts = page.getByLabel("YOUR PARTS");
+  const stored = async () => named((await getSubmission(user.id))?.parts);
+
+  await page.goto("/apply");
+  await hydrated(parts);
+  await parts.fill(a);
+  await expect.poll(stored).toBe("A");
+  await expect(page.getByText(/DRAFT SAVED/)).toBeVisible();
+
+  await parts.fill(b);
+  // At once: well before the 1.5 s autosave delay.
+  await page.reload();
+  await hydrated(parts);
+  // The save sent while leaving has landed: B is the newest saved text.
+  await expect.poll(stored).toBe("B");
+  const shown = named(await parts.inputValue());
+
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith("/api/apply/draft") && response.request().method() === "PUT",
+  );
+  await parts.fill(c);
+  await saved;
+  const final = await stored();
+
+  // C may replace B only if the page had shown B.
+  expect(shown === "B" || final === "B", `page showed ${shown}, stored is now ${final}`).toBe(true);
+});
+
 test("APPLY-010 no accidental submit", async ({ createUser, github }) => {
   const user = await createUser();
   const { page } = user;
