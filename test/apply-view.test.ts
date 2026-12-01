@@ -10,7 +10,7 @@ import {
   topLanguages,
 } from '@/app/apply/view';
 
-const saved = { repo_url: 'https://github.com/a/b', parts: 'p', hardest_problem: 'h' };
+const saved = { repo_url: 'https://github.com/a/b', live_project_url: '', parts: 'p', hardest_problem: 'h' };
 
 test('identity line never has empty separators and falls back to the email', () => {
   const email = 'a@b.test';
@@ -22,6 +22,7 @@ test('identity line never has empty separators and falls back to the email', () 
 test('autosave sends only changed fields the server will accept', () => {
   assert.deepEqual(changedFields(saved, saved), {});
   assert.deepEqual(changedFields({ ...saved, parts: 'new' }, saved), { parts: 'new' });
+  assert.deepEqual(changedFields({ ...saved, live_project_url: 'https://project.example' }, saved), { live_project_url: 'https://project.example' });
   assert.deepEqual(changedFields({ ...saved, repo_url: '' }, saved), { repo_url: '' });
   assert.deepEqual(changedFields({ ...saved, repo_url: 'github.com/half' }, saved), {});
   assert.deepEqual(changedFields({ ...saved, parts: 'x'.repeat(401), hardest_problem: 'ok' }, saved), {

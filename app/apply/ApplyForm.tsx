@@ -48,6 +48,7 @@ const never = () => () => {};
 function toFields(submission: SubmissionJson | null): Fields {
   return {
     repo_url: submission?.repo_url ?? "",
+    live_project_url: submission?.live_project_url ?? "",
     parts: submission?.parts ?? "",
     hardest_problem: submission?.hardest_problem ?? "",
   };
@@ -261,7 +262,7 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
           {`SUBMISSION // ${state.cycle === null ? "NO OPEN CYCLE" : `CYCLE ${String(state.cycle).padStart(2, "0")}`}`}
         </p>
         <h1 className="apply-title">Submit</h1>
-        <p className="apply-label">{"SHOW THE WORK // THREE FIELDS"}</p>
+        <p className="apply-label">{"SHOW THE WORK // FOUR FIELDS"}</p>
       </header>
 
       <p className="apply-notice" role="status" hidden={!notice}>
@@ -313,9 +314,14 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
           01
         </span>
         <div>
-          <label className="apply-label" htmlFor="repo_url">
-            GITHUB URL
-          </label>
+          <div className="apply-field-label-row">
+            <label className="apply-label" htmlFor="repo_url">GITHUB URL</label>
+            {linked && !readOnly && githubLogin && (
+              <span className="apply-linked">
+                {`linked as ${githubLogin} · `}<a href="/api/github/link">relink</a>
+              </span>
+            )}
+          </div>
           <p className="apply-help" id="repo_url-help">
             {"// a public repository of a project you built or contributed to"}
           </p>
@@ -354,17 +360,10 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               if (!readOnly && linked) repo.commit(values.repo_url, true);
             }}
           />
-          {!readOnly && (
-            <div
-              id="repo_url-status"
-              className="apply-status"
-              role="status"
-              data-phase={linked ? repo.check.phase : "idle"}
-            >
-              <span className="apply-chip">{linked ? chip : "LOCKED"}</span>
-              <span>
-                {linked ? chipReason : "Link GitHub to enter a repository."}
-              </span>
+          {!readOnly && repo.check.phase !== "idle" && (
+            <div id="repo_url-status" className="apply-status" role="status" data-phase={repo.check.phase}>
+              <span className="apply-chip">{chip}</span>
+              <span>{chipReason}</span>
               {linked && repo.check.phase === "error" && repo.check.retry && (
                 <button
                   type="button"
@@ -376,12 +375,29 @@ export function ApplyForm({ state, identity, githubLogin, notice: initialNotice 
               )}
             </div>
           )}
-          {linked && !readOnly && githubLogin && (
-            <p className="apply-help">
-              {`// linked as ${githubLogin} · `}
-              <a href="/api/github/link">relink</a>
-            </p>
-          )}
+          <div className="apply-live-field">
+            <div className="apply-field-label-row">
+              <label className="apply-label" htmlFor="live_project_url">LIVE PROJECT URL</label>
+              <span className="apply-optional" id="live_project_url-help">OPTIONAL</span>
+            </div>
+            <input
+              id="live_project_url"
+              className="apply-input"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://your-project.example"
+              value={values.live_project_url}
+              readOnly={readOnly}
+              aria-describedby="live_project_url-help"
+              onChange={(e) => update("live_project_url", e.target.value)}
+            />
+            {submitted && submission.live_project_url && (
+              <p className="apply-help"><a href={submission.live_project_url} target="_blank" rel="noreferrer">OPEN LIVE PROJECT ↗</a></p>
+            )}
+          </div>
           {found && <Evidence {...found} inBrowser={inBrowser} />}
         </div>
       </section>

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { draftSchema, submitSchema } from '@/lib/validations/apply';
 
 const text = (n: number, char = 'a') => char.repeat(n);
-const full = { repo_url: 'github.com/acme/rocket', parts: text(150), hardest_problem: text(400) };
+const full = { repo_url: 'github.com/acme/rocket', live_project_url: 'https://project.example', parts: text(150), hardest_problem: text(400) };
 
 test('submit accepts 150 to 400 characters', () => {
   assert.ok(submitSchema.safeParse(full).success);
@@ -15,7 +15,7 @@ test('submit accepts 150 to 400 characters', () => {
 });
 
 test('submit requires every field', () => {
-  for (const field of Object.keys(full)) {
+  for (const field of ['repo_url', 'parts', 'hardest_problem']) {
     for (const value of [undefined, null, '']) {
       assert.equal(submitSchema.safeParse({ ...full, [field]: value }).success, false, `${field} ${value}`);
     }
@@ -28,6 +28,15 @@ test('drafts may be short or empty but never longer than 400', () => {
   assert.ok(draftSchema.safeParse({ parts: text(400) }).success);
   assert.equal(draftSchema.safeParse({ parts: text(401) }).success, false);
   assert.equal(draftSchema.safeParse({ hardest_problem: text(401) }).success, false);
+});
+
+test('live project link is optional and must be an HTTPS URL when provided', () => {
+  assert.ok(submitSchema.safeParse({ ...full, live_project_url: undefined }).success);
+  assert.ok(draftSchema.safeParse({ live_project_url: '' }).success);
+  for (const live_project_url of ['not a url', 'http://project.example', 'javascript:alert(1)']) {
+    assert.equal(submitSchema.safeParse({ ...full, live_project_url }).success, false);
+    assert.equal(draftSchema.safeParse({ live_project_url }).success, false);
+  }
 });
 
 test('characters are counted as code points, without padding, with LF line ends', () => {
@@ -57,6 +66,7 @@ test('missing keys stay missing, blanks clear, unknown keys are dropped', () => 
   );
   assert.deepEqual(Object.keys(submitSchema.parse({ ...full, stats: {}, commit_share: 1 })).sort(), [
     'hardest_problem',
+    'live_project_url',
     'parts',
     'repo_url',
   ]);

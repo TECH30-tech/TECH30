@@ -4,6 +4,7 @@ import { parseRepoUrl } from '@/lib/github/repo-url';
 
 export interface Fields {
   repo_url: string;
+  live_project_url: string;
   parts: string;
   hardest_problem: string;
 }
@@ -41,6 +42,7 @@ export function changedFields(current: Fields, saved: Fields): Partial<Fields> {
   for (const field of ['parts', 'hardest_problem'] as const) {
     if (current[field] !== saved[field] && answerLength(current[field]) <= ANSWER_MAX) changed[field] = current[field];
   }
+  if (current.live_project_url !== saved.live_project_url) changed.live_project_url = current.live_project_url;
   return changed;
 }
 

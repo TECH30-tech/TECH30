@@ -36,7 +36,7 @@ export const POST = defineRoute(
     const userId = user!.id;
     limitAccount('apply-submit', userId, { rpm: 5, burst: 3 });
     const input = validate(submitSchema, await readJson(request, BODY_LIMIT));
-    const fields = { repo: input.repo_url, parts: input.parts, hardestProblem: input.hardest_problem };
+    const fields = { repo: input.repo_url, parts: input.parts, hardestProblem: input.hardest_problem, liveProjectUrl: input.live_project_url };
 
     // Saving first lets RLS refuse a late or repeated submit before any GitHub call,
     // and keeps the member's text if the repository check fails.
