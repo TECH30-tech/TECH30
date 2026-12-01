@@ -188,7 +188,8 @@ export default function OnboardingClient({ googleName, profile }: Props) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="YOUR DESIGNATION"
-              required
+              // Not `required`: the browser's own bubble would replace our message.
+              aria-required
               autoFocus
               style={{
                 width: "100%",
