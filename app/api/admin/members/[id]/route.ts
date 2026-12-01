@@ -35,6 +35,8 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
       where: { id: params.id },
       data: {
         status,
+        // Removing access also removes admin powers.
+        ...(status === 'pending' && { isAdmin: false }),
         statusChangedAt: new Date(),
         statusChangedBy: user!.id,
       },
