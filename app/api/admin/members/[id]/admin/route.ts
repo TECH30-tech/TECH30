@@ -25,7 +25,7 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
 
     const target = await prisma.profile.findUnique({
       where: { id: params.id },
-      select: { isOwner: true },
+      select: { isOwner: true, status: true },
     });
 
     if (!target) {
@@ -34,6 +34,11 @@ export const PATCH = defineRoute<unknown, AdminMemberParams>(
 
     if (target.isOwner) {
       badRequest('Owner admin status cannot be changed');
+    }
+
+    // Revoking stays allowed, so a pending user's stale flag can be cleared.
+    if (isAdmin && target.status === 'pending') {
+      badRequest('Cannot grant admin to a pending user');
     }
 
     const updated = await prisma.profile.update({
