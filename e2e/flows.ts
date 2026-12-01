@@ -48,6 +48,24 @@ export async function verifyRepo(page: Page, repoUrl: string) {
   await expect(page.getByText("VERIFIED", { exact: true })).toBeVisible();
 }
 
+/** Changes what the fake GitHub answers for a repository made with `github.repo`. */
+export async function setRepoOutcome(repoUrl: string, outcome: string, pending?: number) {
+  const repo = repoUrl.replace(/^github\.com\//, "");
+  const response = await fetch(`${process.env.GITHUB_API_URL}/__control/repo`, {
+    method: "POST",
+    body: JSON.stringify({ repo, outcome, pending }),
+  });
+  if (!response.ok) throw new Error(`Fake GitHub refused ${repo}: ${await response.text()}`);
+}
+
+/** Opens the avatar menu in the nav. */
+export async function openProfileMenu(page: Page) {
+  const menu = page.getByRole("button", { name: "profile", exact: true });
+  await hydrated(menu);
+  await menu.click();
+  await expect(page.getByRole("link", { name: /View Credential/ })).toBeVisible();
+}
+
 export async function fillAnswers(page: Page) {
   await page.getByLabel("YOUR PARTS").fill(PARTS);
   await page.getByLabel("HARDEST PROBLEM YOU SOLVED").fill(HARDEST);
@@ -61,7 +79,8 @@ export async function confirmArmed(page: Page, outcome = page.getByRole("heading
   const confirm = page.getByRole("button", { name: "CONFIRM · FINAL" });
   await expect(confirm).toBeVisible();
   await expect(async () => {
-    await confirm.click({ timeout: 1000 });
+    // Once a click is accepted the button is gone, so a slow answer is only waited for.
+    if (await confirm.isVisible()) await confirm.click({ timeout: 1000 });
     await expect(outcome).toBeVisible({ timeout: 1000 });
   }).toPass();
 }

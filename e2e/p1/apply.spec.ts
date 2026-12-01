@@ -1,7 +1,19 @@
 import { uniqueIp } from "../api";
-import { getSubmission } from "../db";
+import type { Page } from "@playwright/test";
+import { getProfile, getSubmission } from "../db";
 import { expect, test } from "../fixtures";
-import { chars, HARDEST, hydrated, linkGitHub, PARTS, verifyRepo } from "../flows";
+import {
+  chars,
+  confirmSubmit,
+  fillAnswers,
+  HARDEST,
+  hydrated,
+  linkGitHub,
+  openProfileMenu,
+  PARTS,
+  setRepoOutcome,
+  verifyRepo,
+} from "../flows";
 
 /** A new address per call: only the account limit can refuse. */
 const elsewhere = () => ({ headers: { "x-real-ip": uniqueIp() } });
@@ -96,5 +108,328 @@ test("RATE-004 account limits for apply", async ({ createUser }) => {
     expect(last.body.error.code, name).toBe("rate_limited");
     expect.soft(last.headers["retry-after"], `${name}: Retry-After`).toBeTruthy();
   }
+  await api.dispose();
+});
+
+type GitHub = Parameters<typeof linkGitHub>[1] & { repo(outcome: "verified"): Promise<string> };
+
+/** Linked, verified and filled in, with the draft saved: only submitting is left. */
+async function readyToSubmit(page: Page, userId: string, github: GitHub) {
+  const repo = await github.repo("verified");
+  await linkGitHub(page, github);
+  await verifyRepo(page, repo);
+  await fillAnswers(page);
+  await expect.poll(async () => (await getSubmission(userId))?.hardestProblem).toBe(HARDEST);
+  await expect(page.getByText(/DRAFT SAVED/)).toBeVisible();
+  return repo;
+}
+
+const closedNotice = (page: Page) => page.getByText(/Applications are closed\./);
+
+test("APPLY-002 every status can apply", async ({ memberPage, probationaryPage, pendingPage, adminPage }) => {
+  const users = { member: memberPage, probationary: probationaryPage, pending: pendingPage, admin: adminPage };
+  for (const [status, page] of Object.entries(users)) {
+    await page.goto("/apply");
+    await expect(page.getByRole("heading", { name: "Submit" }), status).toBeVisible();
+    await expect(page.getByLabel("YOUR PARTS"), status).toBeEditable();
+    await expect(page.getByLabel("HARDEST PROBLEM YOU SOLVED"), status).toBeEditable();
+    await openProfileMenu(page);
+    await expect(page.getByRole("link", { name: /^admin/i }), status).toHaveCount(status === "admin" ? 1 : 0);
+  }
+});
+
+test("APPLY-004 leaving before autosave fires", async ({ createUser }) => {
+  // Each calls `now` just before the action that leaves the page.
+  const ways: Record<string, (page: Page, now: () => void) => Promise<void>> = {
+    "nav tab": async (page, now) => {
+      now();
+      await page.getByRole("link", { name: "Members", exact: true }).click();
+      await expect(page).toHaveURL("/members");
+    },
+    reload: async (page, now) => {
+      now();
+      await page.reload();
+    },
+    "View Credential": async (page, now) => {
+      await openProfileMenu(page);
+      now();
+      await page.getByRole("link", { name: /View Credential/ }).click();
+      await expect(page).toHaveURL("/profile");
+    },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    const user = await createUser();
+    const { page } = user;
+    await page.goto("/apply");
+    const parts = page.getByLabel("YOUR PARTS");
+    await hydrated(parts);
+    const typed = `${PARTS} Left by ${way}.`;
+    await parts.fill(typed);
+    const typedAt = Date.now();
+    let waited = Infinity;
+    await leave(page, () => (waited = Date.now() - typedAt));
+    // "Within 1 s": before the 1.5 s autosave delay.
+    expect(waited, `${way}: left within 1 s`).toBeLessThan(1000);
+
+    // Return. A reload is already back.
+    if (way !== "reload") {
+      await expect.poll(async () => (await getSubmission(user.id))?.parts, way).toBe(typed);
+      await page.goto("/apply");
+    }
+    await expect.soft(page.getByLabel("YOUR PARTS"), way).toHaveValue(typed);
+  }
+});
+
+test("APPLY-010 no accidental submit", async ({ createUser, github }) => {
+  const user = await createUser();
+  const { page } = user;
+  await readyToSubmit(page, user.id, github);
+  let submits = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/apply/submit")) submits += 1;
+  });
+  const submit = page.getByRole("button", { name: "SUBMIT →" });
+  const confirm = page.getByRole("button", { name: "CONFIRM · FINAL" });
+  const cancel = page.getByRole("button", { name: "CANCEL" });
+
+  // Double-click: only asks for confirmation.
+  await submit.dblclick();
+  await expect(confirm).toBeVisible();
+  await cancel.click();
+
+  // Enter held for longer than the confirm delay: key repeats do not confirm.
+  await submit.focus();
+  const start = Date.now();
+  while (Date.now() - start < 1500) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(confirm).toBeVisible();
+  await cancel.click();
+
+  // Enter in the repository field.
+  await page.getByLabel("GITHUB URL").press("Enter");
+  await expect(page.getByText("VERIFIED", { exact: true })).toBeVisible();
+  await expect(submit).toBeVisible();
+
+  expect(submits).toBe(0);
+  expect((await getSubmission(user.id))?.status).toBe("draft");
+});
+
+test("APPLY-012 submitted state persists", async ({ createUser, github }) => {
+  const user = await createUser();
+  const { page } = user;
+  const repo = await readyToSubmit(page, user.id, github);
+  await confirmSubmit(page);
+  const id = await page.locator(".apply-id").innerText();
+  await setRepoOutcome(repo, "not_found");
+
+  for (const visit of ["reload", "revisit"]) {
+    if (visit === "reload") await page.reload();
+    else {
+      await page.goto("/profile");
+      await page.goto("/apply");
+    }
+    await expect(page.locator(".apply-id"), visit).toHaveText(id);
+    await expect(page.getByLabel("YOUR PARTS"), visit).toHaveValue(PARTS);
+    await expect(page.getByLabel("HARDEST PROBLEM YOU SOLVED"), visit).toHaveValue(HARDEST);
+    for (const label of ["GITHUB URL", "LIVE PROJECT URL", "YOUR PARTS", "HARDEST PROBLEM YOU SOLVED"]) {
+      await expect(page.getByLabel(label), `${visit}: ${label}`).not.toBeEditable();
+    }
+    await expect(page.getByRole("button", { name: /SUBMIT|CONFIRM/ }), visit).toHaveCount(0);
+    // The facts from submit time.
+    const facts = page.locator(".apply-evidence");
+    await expect(facts, visit).toContainText("120");
+    await expect(facts, visit).toContainText("30 / 120 · 25%");
+    await expect(facts, visit).toContainText("TypeScript 90% · CSS 10%");
+  }
+});
+
+test("APPLY-013 submitted in another tab", async ({ createUser, github }) => {
+  for (const action of ["type", "submit"]) {
+    const user = await createUser();
+    const stale = user.page;
+    await readyToSubmit(stale, user.id, github);
+    const other = await user.context.newPage();
+    await other.goto("/apply");
+    await expect(other.getByText("VERIFIED", { exact: true })).toBeVisible();
+    await confirmSubmit(other);
+    const stored = await getSubmission(user.id);
+    expect(stored?.status).toBe("submitted");
+
+    const notice = stale.getByText("You have already submitted for this cycle.", { exact: true }).first();
+    if (action === "type") {
+      await stale.getByLabel("YOUR PARTS").fill(`${PARTS} Typed too late.`);
+      await expect(notice).toBeVisible();
+    } else await confirmSubmit(stale, notice);
+
+    // It switches to the stored submission, which is unchanged.
+    await expect(stale.getByRole("heading", { name: "SUBMISSION RECEIVED" }), action).toBeVisible();
+    await expect(stale.getByLabel("YOUR PARTS"), action).toHaveValue(PARTS);
+    await expect(stale.getByLabel("YOUR PARTS"), action).not.toBeEditable();
+    expect(await getSubmission(user.id), action).toEqual(stored);
+  }
+});
+
+test("APPLY-014 closed", async ({ createUser, github, cycle }) => {
+  const empty = await createUser();
+  const drafted = await createUser();
+  await linkGitHub(drafted.page, github);
+  const api = await drafted.api();
+  expect((await api.put("/api/apply/draft", { parts: PARTS })).status).toBe(200);
+  await api.dispose();
+  await cycle.close();
+
+  for (const [user, message] of [
+    [empty, "Applications are closed. Nothing was submitted."],
+    [drafted, "Applications are closed. This draft was not submitted."],
+  ] as const) {
+    const { page } = user;
+    await page.goto("/apply");
+    await expect(page.getByText(message)).toBeVisible();
+    for (const label of ["GITHUB URL", "LIVE PROJECT URL", "YOUR PARTS", "HARDEST PROBLEM YOU SOLVED"]) {
+      await expect(page.getByLabel(label), label).not.toBeEditable();
+    }
+    await expect(page.getByRole("button", { name: /SUBMIT|CONFIRM/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /LINK GITHUB|relink/ })).toHaveCount(0);
+  }
+});
+
+test("APPLY-015 deadline passes mid-session", async ({ createUser, github, cycle }) => {
+  // Typing after the deadline.
+  const typist = await createUser();
+  await typist.page.goto("/apply");
+  await hydrated(typist.page.getByLabel("YOUR PARTS"));
+  await cycle.close();
+  await typist.page.getByLabel("YOUR PARTS").fill(PARTS);
+  await expect(closedNotice(typist.page)).toBeVisible();
+  expect(await getSubmission(typist.id)).toBeNull();
+
+  // Pressing submit after the deadline.
+  await cycle.open();
+  const submitter = await createUser();
+  await readyToSubmit(submitter.page, submitter.id, github);
+  const saved = await getSubmission(submitter.id);
+  await cycle.close();
+  await confirmSubmit(submitter.page, closedNotice(submitter.page));
+  expect(await getSubmission(submitter.id)).toEqual(saved);
+  expect(saved?.status).toBe("draft");
+});
+
+test("APPLY-017 session ends mid-form", async ({ createUser, github }) => {
+  const login = "/login?redirectTo=/apply";
+  const typist = await createUser();
+  await typist.page.goto("/apply");
+  await hydrated(typist.page.getByLabel("YOUR PARTS"));
+  await typist.context.clearCookies();
+  await typist.page.getByLabel("YOUR PARTS").fill(PARTS);
+  await expect(typist.page).toHaveURL(login);
+  expect(await getSubmission(typist.id)).toBeNull();
+
+  const submitter = await createUser();
+  await readyToSubmit(submitter.page, submitter.id, github);
+  await submitter.context.clearCookies();
+  await confirmSubmit(submitter.page, submitter.page.getByText("ESTABLISH SIGNAL"));
+  await expect(submitter.page).toHaveURL(login);
+  expect((await getSubmission(submitter.id))?.status).toBe("draft");
+});
+
+const SUBMIT_FAILURES = [
+  { outcome: "not_found", message: "Repository not found, or it is private", repoError: true },
+  { outcome: "private", message: "The repository must be public", repoError: true },
+  { outcome: "not_contributor", message: "Your GitHub account has no commits in this repository", repoError: true },
+  { outcome: "rate_limited", message: "GitHub is busy. Try again later.", repoError: false },
+  { outcome: "pending", message: "GitHub is still preparing statistics. Try again shortly.", repoError: false },
+  { outcome: "server_error", message: "GitHub did not answer. Try again shortly.", repoError: false },
+];
+
+test("APPLY-018 submit-time failures", async ({ createUser, github }) => {
+  // Six full link-and-verify round trips, and "pending" waits on the server.
+  test.slow();
+  for (const { outcome, message, repoError } of SUBMIT_FAILURES) {
+    const user = await createUser();
+    const { page } = user;
+    const repo = await readyToSubmit(page, user.id, github);
+    await setRepoOutcome(repo, outcome, outcome === "pending" ? 10 : undefined);
+    await confirmSubmit(page, page.getByRole("alert").filter({ hasText: message }));
+
+    // Not submitted, answers kept.
+    expect((await getSubmission(user.id))?.status, outcome).toBe("draft");
+    await expect(page.getByLabel("YOUR PARTS"), outcome).toHaveValue(PARTS);
+    await expect(page.getByLabel("HARDEST PROBLEM YOU SOLVED"), outcome).toHaveValue(HARDEST);
+    if (repoError) {
+      await expect.soft(page.getByText("ERROR", { exact: true }), outcome).toBeVisible();
+      await expect.soft(page.getByRole("button", { name: "CHECK AGAIN" }), outcome).toBeVisible();
+    } else {
+      await expect.soft(page.getByRole("button", { name: "SUBMIT →" }), `${outcome}: can retry`).toBeEnabled();
+    }
+  }
+});
+
+test("APPLY-021 draft API refusals", async ({ createUser, github, cycle }) => {
+  const user = await createUser();
+  const api = await user.api();
+  const path = "/api/apply/draft";
+
+  expect((await api.put(path, { parts: chars(401) })).status).toBe(422);
+  expect((await api.put(path, { parts: "a\u0000b" })).status).toBe(422);
+  expect((await api.put(path, { repo_url: "not a url" })).status).toBe(422);
+  const plain = await api.call("PUT", path, { text: JSON.stringify({ parts: PARTS }), contentType: "text/plain" });
+  expect(plain.status).toBe(415);
+  expect((await api.put(path, { parts: "x".repeat(17 * 1024) })).status).toBe(413);
+  expect(await getSubmission(user.id)).toBeNull();
+
+  // Submitted.
+  await linkGitHub(user.page, github);
+  const submitted = await api.post("/api/apply/submit", {
+    repo_url: await github.repo("verified"),
+    parts: PARTS,
+    hardest_problem: HARDEST,
+  });
+  expect(submitted.status).toBe(200);
+  const stored = await getSubmission(user.id);
+  const again = await api.put(path, { parts: `${PARTS} changed` });
+  expect(again.status).toBe(409);
+  expect(again.body.error.code).toBe("already_submitted");
+  expect(await getSubmission(user.id)).toEqual(stored);
+  await api.dispose();
+
+  // Closed.
+  const late = await createUser();
+  await cycle.close();
+  const lateApi = await late.api();
+  const closed = await lateApi.put(path, { parts: PARTS });
+  expect(closed.status).toBe(403);
+  expect(closed.body.error.code).toBe("applications_closed");
+  expect(await getSubmission(late.id)).toBeNull();
+  await lateApi.dispose();
+});
+
+test("GH-005 logged out", async ({ page }) => {
+  for (const path of ["/api/github/link", "/api/github/callback"]) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL("/login?redirectTo=/apply");
+  }
+});
+
+test("GH-022 repo check API", async ({ createUser, github }) => {
+  const user = await createUser();
+  const api = await user.api();
+  const path = "/api/apply/repo-check";
+
+  const unlinked = await api.post(path, { repo_url: await github.repo("verified") });
+  expect(unlinked.status).toBe(200);
+  expect(unlinked.body.data.result).toBe("github_not_linked");
+
+  // The fake GitHub reports commits for whichever account the app asked about.
+  const account = await linkGitHub(user.page, github);
+  const linked = await api.post(path, { repo_url: await github.repo("verified"), login: "someone-else" });
+  expect(linked.status).toBe(200);
+  expect(linked.body.data.result).toBe("verified");
+  const logins = linked.body.data.stats.contributors.map((c: { login: string }) => c.login);
+  expect(logins).toContain(account.login);
+  expect(logins).not.toContain("someone-else");
+  expect((await getProfile(user.id))?.githubLogin).toBe(account.login);
+
+  expect((await api.post(path, { repo_url: "abc" })).status).toBe(422);
+  expect((await api.post(path, { repo_url: `github.com/o/${"r".repeat(1100)}` })).status).toBe(413);
   await api.dispose();
 });

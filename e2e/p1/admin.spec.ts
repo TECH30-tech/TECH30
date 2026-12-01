@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { uniqueIp } from "../api";
 import { authUserExists, db, getProfile, getSavedProfile } from "../db";
 import { expect, test } from "../fixtures";
-import { hydrated, isOnTop, openAdminRow } from "../flows";
+import { hydrated, isOnTop, NOT_FOUND, openAdminRow } from "../flows";
 
 const elsewhere = () => ({ headers: { "x-real-ip": uniqueIp() } });
 
@@ -126,3 +126,120 @@ test("ADM-021 no admin rights for pending users", async ({ createUser, apiAs }) 
   expect((await getProfile(pending.id))?.isAdmin).toBe(false);
 });
 
+
+/** Buttons that change a user: status, admin rights, points or deletion. */
+const ACTIONS = /^(make |revoke |remove access|approve |award points|delete)/i;
+
+test("ADM-003 page contents", async ({ createUser, adminPage: admin }) => {
+  const pending = await createUser({ status: "pending" });
+  const probationary = await createUser({ status: "probationary" });
+  const member = await createUser();
+  const count = (status: "pending" | "probationary" | "member") => db().profile.count({ where: { status } });
+
+  await admin.goto("/admin");
+  await expect(admin.getByRole("heading", { name: "Access Control" })).toBeVisible();
+  const tabs = [
+    { label: "Pending", status: "pending", user: pending },
+    { label: "Probationary", status: "probationary", user: probationary },
+    { label: "Members", status: "member", user: member },
+  ] as const;
+  for (const { label, status } of tabs) {
+    await expect(admin.getByRole("button", { name: new RegExp(`^${label}`, "i") }), label).toHaveText(
+      new RegExp(`${label}\\s*\\(${await count(status)}\\)`, "i"),
+    );
+  }
+  // Pending is the default tab.
+  await expect(admin.getByText(pending.email)).toBeVisible();
+  await expect(admin.getByText(member.email)).toHaveCount(0);
+  await expect(admin.getByText(probationary.email)).toHaveCount(0);
+
+  for (const { label, user } of tabs) {
+    await openAdminRow(admin, label, user.email);
+    await expect(admin.getByText(user.name!, { exact: true }), label).toBeVisible();
+    await expect(admin.getByText(`${user.email} · ${user.memberId}`), label).toBeVisible();
+    await expect(admin.getByRole("button", { name: "Make admin" }), label).toHaveCount(0);
+  }
+  // No "Make admin" anywhere for a non-owner.
+  for (const { label } of tabs) {
+    await openAdminRow(admin, label, "");
+    await expect(admin.getByRole("button", { name: /admin$/i }), label).toHaveCount(0);
+  }
+
+  await openAdminRow(admin, "Members", "admin@e2e.test");
+  await expect(admin.getByText("YOU", { exact: true })).toBeVisible();
+  await expect(admin.getByRole("button", { name: ACTIONS })).toHaveCount(0);
+
+  await openAdminRow(admin, "Members", "owner@e2e.test");
+  await expect(admin.getByText("OWNER", { exact: true })).toBeVisible();
+  await expect(admin.getByText("PROTECTED", { exact: true })).toBeVisible();
+  await expect(admin.getByRole("button", { name: /^(make |remove access|delete)/i })).toHaveCount(0);
+});
+
+test("ADM-006 promote and demote", async ({ createUser, adminPage: admin, page }) => {
+  const user = await createUser({ status: "probationary" });
+  const section = (name: RegExp) =>
+    page.getByRole("heading", { name }).locator("..").locator(`a[href="/v/${user.memberId}"]`);
+
+  for (const { from, button, status } of [
+    { from: "Probationary", button: "Make member", status: "member" },
+    { from: "Members", button: "Make probationary", status: "probationary" },
+  ] as const) {
+    await openAdminRow(admin, from, user.email);
+    await admin.getByRole("button", { name: button }).click();
+    await expect(admin.getByText("Updated.")).toBeVisible();
+
+    await user.page.goto("/profile");
+    await expect(user.page.locator(".profile-status-value"), status).toHaveText(status.toUpperCase());
+    await page.goto(`/v/${user.memberId}`);
+    await expect(
+      page.getByText(status === "member" ? "PUBLIC NODE" : "PROBATIONARY NODE"),
+      status,
+    ).toBeVisible();
+    await page.goto("/members");
+    await expect(section(/^members \(/i), status).toHaveCount(status === "member" ? 1 : 0);
+    await expect(section(/^probationary \(/i), status).toHaveCount(status === "probationary" ? 1 : 0);
+  }
+});
+
+test("ADM-019 owner grants and revokes admin", async ({ createUser, ownerPage: owner }) => {
+  const target = await createUser();
+  const otherOwner = await createUser({ isAdmin: true, isOwner: true });
+  const pending = await createUser({ status: "pending" });
+  const grant = owner.getByRole("button", { name: "Make admin" });
+  const revoke = owner.getByRole("button", { name: "Revoke admin" });
+
+  await openAdminRow(owner, "Members", target.email);
+  await grant.click();
+  await expect(owner.getByText("Admin granted.")).toBeVisible();
+  await target.page.goto("/admin");
+  await expect(target.page.getByRole("heading", { name: "Access Control" })).toBeVisible();
+
+  // Dismissing the prompt changes nothing.
+  let asked = false;
+  owner.once("dialog", (dialog) => {
+    asked = true;
+    void dialog.dismiss();
+  });
+  await revoke.click();
+  expect(asked).toBe(true);
+  await expect(revoke).toBeEnabled();
+  expect((await getProfile(target.id))?.isAdmin).toBe(true);
+
+  owner.once("dialog", (dialog) => void dialog.accept());
+  await revoke.click();
+  await expect(owner.getByText("Admin revoked.")).toBeVisible();
+  const response = await target.page.reload();
+  expect(response?.status()).toBe(404);
+  await expect(target.page.getByText(NOT_FOUND)).toBeVisible();
+
+  // No button on self, other owners or pending users.
+  for (const [tab, email] of [
+    ["Members", "owner@e2e.test"],
+    ["Members", otherOwner.email],
+    ["Pending", pending.email],
+  ] as const) {
+    await openAdminRow(owner, tab, email);
+    await expect(owner.getByText(new RegExp(email.replace(/\./g, "\\.")))).toBeVisible();
+    await expect(grant.or(revoke), email).toHaveCount(0);
+  }
+});
