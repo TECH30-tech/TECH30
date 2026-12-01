@@ -105,3 +105,12 @@ export const disconnect = async () => {
   await client?.$disconnect();
   client = undefined;
 };
+
+/** Whether the Supabase auth account still exists. */
+export async function authUserExists(id: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  }).auth.admin;
+  return !(await admin.getUserById(id)).error;
+}

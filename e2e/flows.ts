@@ -72,10 +72,27 @@ export async function confirmSubmit(page: Page, outcome?: Locator) {
   await confirmArmed(page, outcome);
 }
 
+/** React has attached its handlers to the element: it is safe to click or fill. */
+export async function hydrated(locator: Locator) {
+  await expect
+    .poll(() => locator.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))))
+    .toBe(true);
+}
+
+/** Nothing (such as a dimmed overlay) sits on top of the element's centre. */
+export const isOnTop = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return top === el || el.contains(top);
+  });
+
 /** The admin page narrowed to one user's row. */
 export async function openAdminRow(page: Page, tab: "Pending" | "Probationary" | "Members", email: string) {
   await page.goto("/admin");
-  await page.getByRole("button", { name: new RegExp(`^${tab}`, "i") }).click();
+  const tabButton = page.getByRole("button", { name: new RegExp(`^${tab}`, "i") });
+  await hydrated(tabButton);
+  await tabButton.click();
   await page.getByPlaceholder("Search name / email / member id").fill(email);
 }
 
