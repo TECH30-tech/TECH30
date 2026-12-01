@@ -508,9 +508,12 @@ export default function ProfileClient({
         isOpen={editorOpen}
         defaultSigil={hashSigilRef.current}
         onSave={(newSigil) => {
+          const previous = sigilCells;
           setSigilCells(newSigil);
           // Saved values only: unsaved field edits stay unsaved.
-          saveProfile({ ...savedForm, customSigil: newSigil });
+          saveProfile({ ...savedForm, customSigil: newSigil }).then((saved) => {
+            if (!saved) setSigilCells(previous);
+          });
           setEditorOpen(false);
         }}
         onClose={() => setEditorOpen(false)}
