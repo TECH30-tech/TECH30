@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { uniqueIp } from "../api";
 import { authUserExists, db, getProfile, getSavedProfile } from "../db";
+import type { Route } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { hydrated, isOnTop, NOT_FOUND, openAdminRow } from "../flows";
 
@@ -259,4 +260,126 @@ test("ADM-023 only the owner grants or revokes admin", async ({ createUser, apiA
     expect.soft(result.status, action).toBe(404);
     expect.soft(await getProfile(target.id), action).toEqual(before);
   }
+});
+
+// --- Tranche 5 ---
+
+test("ADM-004 search", async ({ createUser, adminPage: admin }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  const users = {
+    Pending: await createUser({ status: "pending", name: `Searchy Pending ${tag}` }),
+    Probationary: await createUser({ status: "probationary", name: `Searchy Probation ${tag}` }),
+    Members: await createUser({ name: `Searchy Member ${tag}` }),
+  } as const;
+
+  for (const [tab, user] of Object.entries(users) as [keyof typeof users, (typeof users)[keyof typeof users]][]) {
+    // By name, by email and by member ID, in a different case each time.
+    for (const [by, term] of [
+      ["name", user.name!.toUpperCase()],
+      ["email", user.email.toUpperCase()],
+      ["member ID", user.memberId.toLowerCase()],
+    ] as const) {
+      await openAdminRow(admin, tab, term);
+      await expect(admin.getByText(`${user.email} · ${user.memberId}`), `${tab} by ${by}`).toBeVisible();
+      await expect(admin.getByText(/^No .* users\.$/), `${tab} by ${by}`).toHaveCount(0);
+    }
+
+    // The other tabs' users are not found here.
+    for (const [other, stranger] of Object.entries(users)) {
+      if (other === tab) continue;
+      await openAdminRow(admin, tab, stranger.email);
+      await expect(admin.getByText(`No ${tab.toLowerCase()} users.`), `${tab}: ${other}'s user`).toBeVisible();
+    }
+
+    // Nonsense.
+    await openAdminRow(admin, tab, `zzz-no-such-user-${tag}`);
+    await expect(admin.getByText(`No ${tab.toLowerCase()} users.`), tab).toBeVisible();
+  }
+});
+
+test("ADM-008 failed update", async ({ createUser, adminPage: admin }) => {
+  const pending = await createUser({ status: "pending", name: "Failing Approve" });
+  const helper = await createUser({ isAdmin: true, name: "Failing Remove" });
+  const isPatch = (route: Route) => route.request().method() === "PATCH";
+  const fail = (route: Route) => (isPatch(route) ? route.abort("failed") : route.fallback());
+  const refuse = (route: Route) =>
+    isPatch(route)
+      ? route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ data: null, error: { code: "internal_error", message: "The update was refused." } }),
+        })
+      : route.fallback();
+  // Not the route announcer, which is also an alert.
+  const alert = admin.locator("main").getByRole("alert");
+
+  // 1. A pending user is approved while the network is down.
+  await openAdminRow(admin, "Pending", pending.email);
+  await hydrated(admin.getByRole("button", { name: "Approve as member" }));
+  await admin.route("**/api/admin/members/*", fail);
+  await admin.getByRole("button", { name: "Approve as member" }).click();
+  await expect(alert).toBeVisible();
+  // The row is back where it was, and nothing changed.
+  await expect(admin.getByText(`${pending.email} · ${pending.memberId}`)).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Approve as member" })).toBeVisible();
+  expect((await getProfile(pending.id))?.status).toBe("pending");
+  await admin.unroute("**/api/admin/members/*", fail);
+
+  // 2. An admin's access is removed, and the server refuses: back in Members, still ADMIN.
+  await openAdminRow(admin, "Members", helper.email);
+  await hydrated(admin.getByRole("button", { name: "Remove access" }));
+  await admin.route("**/api/admin/members/*", refuse);
+  admin.once("dialog", (dialog) => void dialog.accept());
+  await admin.getByRole("button", { name: "Remove access" }).click();
+  await expect(admin.getByText("The update was refused.")).toBeVisible();
+  await expect(admin.getByText(`${helper.email} · ${helper.memberId}`)).toBeVisible();
+  await expect(admin.getByText("ADMIN", { exact: true })).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Remove access" })).toBeVisible();
+  expect(await getProfile(helper.id)).toMatchObject({ status: "member", isAdmin: true });
+  await admin.unroute("**/api/admin/members/*", refuse);
+
+  // After a reload the stored state agrees.
+  await openAdminRow(admin, "Members", helper.email);
+  await expect(admin.getByText("ADMIN", { exact: true })).toBeVisible();
+});
+
+test("ADM-014 award points", async ({ createUser, adminPage: admin, page }) => {
+  const tag = crypto.randomUUID().slice(0, 6);
+  const target = await createUser({ name: `Award Target ${tag}` });
+  const reason = `Reviewed a pull request ${tag}`;
+  const onBoard = page.locator(`a.t30-leaderboard-row[href="/v/${target.memberId}"]`);
+  // The board is cached for up to 60 s: read it first, so the award has to refresh it.
+  await page.goto("/leaderboard");
+  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
+  await expect(onBoard).toHaveCount(0);
+
+  await openAdminRow(admin, "Members", target.email);
+  await hydrated(admin.getByRole("button", { name: "Award points" }));
+  await admin.getByRole("button", { name: "Award points" }).click();
+  const dialog = admin.getByRole("heading", { name: "Award points" }).locator("..");
+  const custom = dialog.getByPlaceholder("custom");
+
+  // The default is 10; each preset fills the field.
+  await expect(custom).toHaveValue("10");
+  for (const preset of ["+5", "+10", "+25", "-5"]) {
+    await dialog.getByRole("button", { name: preset, exact: true }).click();
+    await expect(custom, preset).toHaveValue(String(Number(preset)));
+  }
+  await dialog.getByRole("button", { name: "+10", exact: true }).click();
+  await dialog.getByPlaceholder("what the points are for").fill(reason);
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+
+  await expect(admin.getByText(`Awarded +10 to ${target.name}.`)).toBeVisible();
+  await expect(dialog).toBeHidden();
+  // Recent awards: points, name, reason, who awarded it, and a date.
+  const award = admin.getByText(reason).locator("xpath=ancestor::div[contains(@style,'border')][1]");
+  await expect(award).toContainText("+10");
+  await expect(award).toContainText(target.name!);
+  await expect(award).toContainText("by E2E admin");
+  await expect(award).toContainText(/\d/);
+  expect(await db().activityLog.count({ where: { userId: target.id, points: 10, action: "points_awarded" } })).toBe(1);
+
+  // The leaderboard shows it on the next load.
+  await page.goto("/leaderboard");
+  await expect(onBoard).toBeVisible();
 });

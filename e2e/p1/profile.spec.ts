@@ -1016,3 +1016,86 @@ test("PROF-083 bad request bodies", async ({ createUser }) => {
   expect(await snapshot()).toEqual(before);
   await api.dispose();
 });
+
+// --- Onboarding, tranche 5 ---
+
+test("ONB-002 complete profile skips onboarding", async ({ memberPage: page }) => {
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL("/profile");
+});
+
+test("ONB-003 skip", async ({ createUser }) => {
+  const user = await createUser(incomplete);
+  const { page } = user;
+  await openOnboarding(page);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+
+  // Opens the profile, nothing changed.
+  await expect(page).toHaveURL("/profile");
+  expect(await getProfile(user.id)).toMatchObject({ name: BEFORE, branch: null, year: null, role: null });
+
+  // Still incomplete: onboarding shows again.
+  const name = await openOnboarding(page);
+  await expect(page).toHaveURL("/onboarding");
+  await expect(name).toBeVisible();
+});
+
+test("ONB-004 only a name", async ({ createUser }) => {
+  const user = await createUser(incomplete);
+  const { page } = user;
+  const name = await openOnboarding(page);
+  await name.fill("Only A Name");
+  await page.getByRole("button", { name: "ENTER THE NETWORK →" }).click();
+
+  await expect(page).toHaveURL("/profile");
+  await expect(page.locator(".profile-name")).toHaveText("Only A Name");
+  for (const key of ["BRANCH", "YEAR", "ROLE"]) {
+    await expect(page.locator(".profile-tags"), key).toContainText(new RegExp(`${key}\\s+—`));
+  }
+  expect(await getProfile(user.id)).toMatchObject({ name: "Only A Name", branch: null, year: null, role: null });
+});
+
+test("ONB-009 save failure", async ({ createUser }) => {
+  const user = await createUser(incomplete);
+  const { page } = user;
+  const name = await openOnboarding(page);
+  await name.fill("Kept Entry");
+  await page.getByRole("button", { name: "CSE", exact: true }).click();
+  const submit = page.getByRole("button", { name: "ENTER THE NETWORK →" });
+  const patch = (route: Route) => route.request().method() === "PATCH";
+
+  // 1. The network fails.
+  const down = (route: Route) => (patch(route) ? route.abort("failed") : route.fallback());
+  await page.route("**/api/profile", down);
+  await submit.click();
+  await expect(page.getByText("Network fault. Try again.")).toBeVisible();
+  await expect(name).toHaveValue("Kept Entry");
+  // The chip has no aria-pressed: a chosen one has the light background.
+  const chip = page.getByRole("button", { name: "CSE", exact: true });
+  await expect(chip).toHaveCSS("background-color", "rgb(233, 231, 224)");
+  await expect(submit).toBeEnabled();
+  await page.unroute("**/api/profile", down);
+
+  // 2. The server answers with an error.
+  const broken = (route: Route) =>
+    patch(route)
+      ? route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ data: null, error: { code: "internal_error", message: "The server said no." } }),
+        })
+      : route.fallback();
+  await page.route("**/api/profile", broken);
+  await submit.click();
+  await expect(page.getByText("The server said no.")).toBeVisible();
+  await expect(name).toHaveValue("Kept Entry");
+  await expect(chip).toHaveCSS("background-color", "rgb(233, 231, 224)");
+  await expect(submit).toBeEnabled();
+  await page.unroute("**/api/profile", broken);
+
+  expect((await getProfile(user.id))?.name).toBe(BEFORE);
+  // And it works again once the network is back.
+  await submit.click();
+  await expect(page).toHaveURL("/profile");
+  expect(await getProfile(user.id)).toMatchObject({ name: "Kept Entry", branch: "CSE" });
+});

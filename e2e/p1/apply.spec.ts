@@ -1,5 +1,5 @@
 import { uniqueIp } from "../api";
-import type { Page, Response } from "@playwright/test";
+import type { Locator, Page, Response, Route } from "@playwright/test";
 import { getProfile, getSubmission } from "../db";
 import { expect, test } from "../fixtures";
 import {
@@ -465,4 +465,175 @@ test("GH-022 repo check API", async ({ createUser, github }) => {
   expect((await api.post(path, { repo_url: "abc" })).status).toBe(422);
   expect((await api.post(path, { repo_url: `github.com/o/${"r".repeat(1100)}` })).status).toBe(413);
   await api.dispose();
+});
+
+// --- Tranche 5 ---
+
+const submitButton = (page: Page) => page.getByRole("button", { name: "SUBMIT →" });
+const countOf = (page: Page, field: "parts" | "hardest_problem") => page.locator(`#${field}-count`);
+
+test("APPLY-001 first visit", async ({ createUser }) => {
+  const user = await createUser();
+  const { page } = user;
+  await page.goto("/apply");
+
+  await expect(page.getByText("SUBMISSION // CYCLE 01")).toBeVisible();
+  await expect(page.locator(".apply-name")).toHaveText(user.name!);
+  await expect(page.locator(".apply-meta")).toHaveText(`CSE · YEAR 2 · ${user.memberId}`);
+  await expect(page.getByText("NOTHING SAVED YET")).toBeVisible();
+  await expect(page.getByRole("link", { name: "LINK GITHUB" })).toBeVisible();
+  // The repository field is locked and has no status row.
+  await expect(page.getByLabel("GITHUB URL")).toBeDisabled();
+  await expect(page.locator("#repo_url-status")).toHaveCount(0);
+  await expect(page.getByLabel("YOUR PARTS")).toBeEditable();
+  await expect(page.getByLabel("HARDEST PROBLEM YOU SOLVED")).toBeEditable();
+  await expect(submitButton(page)).toBeDisabled();
+  await expect(page.locator("#apply-missing")).toContainText("// to submit: link GitHub · ");
+});
+
+test("APPLY-005 counters", async ({ createUser, github }) => {
+  const { page } = await createUser();
+  await linkGitHub(page, github);
+  await verifyRepo(page, await github.repo("verified"));
+  const parts = page.getByLabel("YOUR PARTS");
+  const hardest = page.getByLabel("HARDEST PROBLEM YOU SOLVED");
+  await hydrated(parts);
+
+  const fill = async (field: Locator, value: string) => {
+    await field.fill(value);
+  };
+  // 149, 150, 400, 401 characters.
+  const counts: [number, string][] = [
+    [149, "149/400 · MIN 150"],
+    [150, "150/400 · MIN 150"],
+    [400, "400/400 · MIN 150"],
+    [401, "401/400 · OVER BY 1, NOT SAVED"],
+  ];
+  for (const [n, text] of counts) {
+    await fill(parts, chars(n));
+    await expect(countOf(page, "parts"), String(n)).toHaveText(text);
+  }
+
+  // Surrounding spaces are not counted; 150 spaces are nothing; an emoji is one character.
+  await fill(parts, ` ${chars(150)} `);
+  await expect(countOf(page, "parts")).toHaveText("150/400 · MIN 150");
+  await fill(parts, " ".repeat(150));
+  await expect(countOf(page, "parts")).toHaveText("0/400 · MIN 150");
+  await fill(parts, "😀".repeat(150));
+  await expect(countOf(page, "parts")).toHaveText("150/400 · MIN 150");
+
+  // SUBMIT is enabled only when both answers are 150 to 400.
+  const combos: [parts: string, hardest: string, enabled: boolean][] = [
+    [chars(149), chars(150), false],
+    [chars(150), chars(149), false],
+    [chars(401), chars(150), false],
+    [chars(150), chars(401), false],
+    [" ".repeat(150), chars(150), false],
+    [chars(150), chars(400), true],
+    ["😀".repeat(150), chars(150), true],
+  ];
+  for (const [p, h, enabled] of combos) {
+    await fill(parts, p);
+    await fill(hardest, h);
+    const label = `${[...p.trim()].length} and ${[...h.trim()].length}`;
+    if (enabled) await expect(submitButton(page), label).toBeEnabled();
+    else await expect(submitButton(page), label).toBeDisabled();
+  }
+});
+
+test("APPLY-007 clearing", async ({ createUser }) => {
+  const user = await createUser();
+  const { page } = user;
+  await page.goto("/apply");
+  const parts = page.getByLabel("YOUR PARTS");
+  const hardest = page.getByLabel("HARDEST PROBLEM YOU SOLVED");
+  await hydrated(parts);
+
+  await parts.fill(PARTS);
+  await hardest.fill(HARDEST);
+  await expect.poll(async () => (await getSubmission(user.id))?.hardestProblem).toBe(HARDEST);
+  expect((await getSubmission(user.id))?.parts).toBe(PARTS);
+
+  await parts.fill("");
+  await hardest.fill("");
+  await expect.poll(async () => (await getSubmission(user.id))?.parts ?? "").toBe("");
+  await expect.poll(async () => (await getSubmission(user.id))?.hardestProblem ?? "").toBe("");
+  await expect(page.getByText(/DRAFT SAVED/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel("YOUR PARTS")).toHaveValue("");
+  await expect(page.getByLabel("HARDEST PROBLEM YOU SOLVED")).toHaveValue("");
+});
+
+test("APPLY-008 save failure and recovery", async ({ createUser }) => {
+  const user = await createUser();
+  const { page } = user;
+  await page.goto("/apply");
+  const parts = page.getByLabel("YOUR PARTS");
+  await hydrated(parts);
+  const isPut = (route: Route) => route.request().method() === "PUT";
+
+  // 1. Saves fail with 500: the page keeps the text and retries.
+  const failing = (route: Route) =>
+    isPut(route)
+      ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ data: null, error: { code: "internal_error", message: "boom" } }) })
+      : route.fallback();
+  await page.route("**/api/apply/draft", failing);
+  await parts.fill(PARTS);
+  await expect(page.getByText("NOT SAVED // RETRYING")).toBeVisible();
+  await expect(parts).toHaveValue(PARTS);
+  expect(await getSubmission(user.id)).toBeNull();
+
+  // 2. Restored: it saves by itself, within about 5 s, without typing.
+  await page.unroute("**/api/apply/draft", failing);
+  await expect(page.getByText(/DRAFT SAVED \d\d:\d\d/)).toBeVisible({ timeout: 15_000 });
+  expect((await getSubmission(user.id))?.parts).toBe(PARTS);
+
+  // 3. Saves refused with 422: "NOT SAVED", and no retry loop.
+  const refusing = (route: Route) =>
+    isPut(route)
+      ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ data: null, error: { code: "validation_error", message: "no" } }) })
+      : route.fallback();
+  await page.route("**/api/apply/draft", refusing);
+  const next = `${PARTS} And one more thing.`;
+  await parts.fill(next);
+  await expect(page.getByText("NOT SAVED", { exact: true })).toBeVisible();
+  await expect(parts).toHaveValue(next);
+  await expect(page.getByText("NOT SAVED // RETRYING")).toHaveCount(0);
+  expect((await getSubmission(user.id))?.parts).toBe(PARTS);
+});
+
+test("APPLY-011 cancel confirmation", async ({ createUser, github }) => {
+  const user = await createUser();
+  const { page } = user;
+  await readyToSubmit(page, user.id, github);
+  let submits = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/apply/submit")) submits += 1;
+  });
+  const confirm = page.getByRole("button", { name: "CONFIRM · FINAL" });
+  const armed = async () => {
+    await submitButton(page).click();
+    await expect(confirm).toBeVisible();
+  };
+  const back = async (label: string) => {
+    await expect(submitButton(page), label).toBeVisible();
+    await expect(confirm, label).toHaveCount(0);
+  };
+
+  // CANCEL.
+  await armed();
+  await page.getByRole("button", { name: "CANCEL" }).click();
+  await back("cancel");
+  // Escape.
+  await armed();
+  await page.keyboard.press("Escape");
+  await back("escape");
+  // Editing a field.
+  await armed();
+  await page.getByLabel("YOUR PARTS").fill(`${PARTS} Edited.`);
+  await back("edit");
+
+  expect(submits).toBe(0);
+  expect((await getSubmission(user.id))?.status).toBe("draft");
 });
