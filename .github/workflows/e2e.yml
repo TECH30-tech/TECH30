@@ -1,0 +1,53 @@
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No repository secrets. Everything runs against the local Supabase stack in the runner.
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+
+      - run: npx playwright install --with-deps chromium
+
+      # supabase start, prisma migrate deploy, RLS SQL, then writes .env.test from `supabase status`.
+      - run: ./scripts/e2e-db.sh
+
+      # Retries come from playwright.config.ts (retries: 1), same as local.
+      # --reporter replaces the config's list, so name all three: console, HTML report, server log.
+      - run: npx playwright test --reporter=list,html,./e2e/server-log-reporter.ts
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
