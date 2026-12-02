@@ -141,7 +141,6 @@ body {
   .t30-snow { display: none; }
   .t30-grain { animation: none; }
   .t30-home-dot, .t30-nav-brandsig { animation: none !important; }
-  .t30-skel { animation: none; }
 }
 
 @keyframes redRipple {
