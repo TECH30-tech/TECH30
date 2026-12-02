@@ -9,7 +9,9 @@ Written from the source on `tests/playwright`. The app was not run, so every ope
 ## Change log
 
 - 2026-12-01: the `/apply` UI was tidied on purpose in PR #5; APPLY-001 and GH-001 were updated to match.
-- 2026-12-02: P1 tranche 3 implemented GH-002, 003, 010 to 014, 016, 017, 019, 020 and 021 (`e2e/p1/github.spec.ts`). No case added. Found while writing GH-020: the Test setup row "Per-account rate limits" says about 30 repo checks, but `POST /api/apply/repo-check` allows a burst of 5, then 10 a minute (`limitAccount('repo-check', …, { rpm: 10, burst: 5 })`); the 30 is the separate GitHub budget (`limitGitHubUse`, burst 30, then 1 a minute). Tests that send more than 5 checks use a second user. The row itself is unchanged, for the owner to decide.
+- 2026-12-02: corrected the Test setup row for per-account rate limits: repo checks allow a burst of 5, then 10 a minute; the 30 is the separate GitHub budget (found while writing GH-020).
+- 2026-12-02: added SB-32 (focus is not returned to "Change sigil" after saving a sigil), found by PROF-060.
+- 2026-12-02: P1 tranche 3 implemented GH-002, 003, 010 to 014, 016, 017, 019, 020 and 021 (`e2e/p1/github.spec.ts`). No case added. Found while writing GH-020: the Test setup row "Per-account rate limits" says about 30 repo checks, but `POST /api/apply/repo-check` allows a burst of 5, then 10 a minute (`limitAccount('repo-check', …, { rpm: 10, burst: 5 })`); the 30 is the separate GitHub budget (`limitGitHubUse`, burst 30, then 1 a minute). Tests that send more than 5 checks use a second user. The row was corrected in tranche 4.
 
 ## Test setup
 
@@ -58,7 +60,7 @@ It must refuse to run unless the existing local-environment check passes. It nee
 | `/members` and `/leaderboard` cache (up to 60 s) | `refreshCache()`: save any profile through `PATCH /api/profile` after direct database writes. Do the same after teardown deletes users or points. |
 | Leaderboard totals | Delete all points before each leaderboard case. |
 | Per-address rate limits | `uniqueIp()`: a new `x-real-ip` value per test, added only to requests to the app. |
-| Per-account rate limits | A new user. They live in server memory; each account has about 30 repo checks plus submits, then 1 a minute. |
+| Per-account rate limits | A new user. They live in server memory; `POST /api/apply/repo-check` allows a burst of 5, then 10 a minute per account. Together with submits, an account also has a GitHub budget of 30, then 1 a minute. |
 | Sessions after sign out | Sign out revokes all of that user's sessions. A throwaway user needs no restore. |
 
 Cases that need the database unreachable (GEN-007, part of API-001) have no helper. Run them by hand.
@@ -1534,6 +1536,12 @@ Found by reading the code. None has been reproduced. Fill in each "Decision".
 - **Evidence:** `app/api/apply/submit/route.ts`; `lib/apply/submissions.ts` (`saveDraft` is called there without a version)
 - **Cases:** none yet
 - **Decision:** deferred
+
+### SB-32
+- **Bug:** After "SAVE SIGIL →" the focus does not return to "Change sigil". The editor closes and the save starts in the same render, so the button is disabled when the focus is sent, and the focus is lost.
+- **Evidence:** `app/profile/ProfileClient.tsx` (`onSave` of `SigilEditor` calls `saveProfile`, which sets the saving state); `app/profile/EditDrawer.tsx` (`disabled={saving}` on the button; the focus effect on `covered`)
+- **Cases:** PROF-060
+- **Decision:** undecided
 
 ### Open questions
 
