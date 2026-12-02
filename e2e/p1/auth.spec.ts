@@ -147,3 +147,86 @@ test("AUTH-005 login error messages", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText("x</script>");
   expect(await page.content()).not.toContain(hostile);
 });
+
+// --- Site-wide, tranche 6 ---
+
+const CHANNELS = [
+  ["Members", "OPEN"],
+  ["Global L.", "OPEN"],
+  ["Hall of Fame", "LOCKED"],
+  ["Community", "LOCKED"],
+  ["Tech30", "LOCKED"],
+  ["Games", "LOCKED"],
+  ["Apply", "OPEN"],
+] as const;
+
+test("GEN-001 home, logged out", async ({ page }) => {
+  await page.goto("/");
+  // The headline settles on the live text.
+  const headline = page.locator("#headline");
+  await expect(headline).toHaveAttribute("data-phase", "live", { timeout: 20_000 });
+  await expect(headline).toHaveAttribute("aria-label", "TECH30 IS NOW LIVE");
+  await expect(page.getByRole("button", { name: "CONTINUE WITH GOOGLE →" })).toBeVisible();
+  await expect(page.getByText("SIGN IN TO ENTER")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign In" })).toBeVisible();
+
+  const rail = page.getByRole("complementary");
+  for (const [name, state] of CHANNELS) {
+    const row = rail.locator("li").filter({ has: page.getByText(name, { exact: true }) });
+    await expect(row.locator(".t30-rail-state"), name).toHaveText(state);
+  }
+});
+
+test("GEN-002 home, signed in", async ({ memberPage: page }) => {
+  await page.goto("/");
+  const enter = page.getByRole("link", { name: "ENTER →" });
+  await expect(enter).toBeVisible();
+  // The saved member has no Google name, so there is no first name.
+  await expect(page.getByText("WELCOME BACK", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /CONTINUE WITH GOOGLE/ })).toHaveCount(0);
+
+  await hydrated(enter);
+  await enter.click();
+  await expect(page).toHaveURL("/profile");
+});
+
+test("GEN-004 locked nav tabs", async ({ memberPage: page }) => {
+  await page.goto("/members");
+  const locked = page.locator(".t30-nav-tab.t30-locked");
+  await expect(locked).toHaveCount(4);
+  await hydrated(locked.first());
+
+  for (const label of ["Hall of Fame", "Community", "Tech30", "Games"]) {
+    const tab = locked.filter({ hasText: label });
+    await tab.hover();
+    await expect(tab.locator(".t30-tip"), label).toHaveText("ACCESS LOCKED");
+    await expect(tab.locator(".t30-tip"), label).toBeVisible();
+    // Forced: a locked tab is never "stable" (its noise effect keeps moving).
+    await tab.click({ force: true });
+    await expect(page, label).toHaveURL("/members");
+    await expect(tab, label).toHaveAttribute("aria-disabled", "true");
+  }
+});
+
+test("GEN-005 profile menu", async ({ memberPage, adminPage }) => {
+  for (const [who, page] of [["member", memberPage], ["admin", adminPage]] as const) {
+    await page.goto("/profile");
+    await openProfileMenu(page);
+    const menu = page.locator(".t30-nav-drop");
+    await expect(menu.getByRole("link", { name: /View Credential/ }), who).toBeVisible();
+    await expect(menu.getByRole("button", { name: /Settings\s*LOCKED/ }), who).toBeVisible();
+    await expect(menu.getByRole("button", { name: /Preferences\s*LOCKED/ }), who).toBeVisible();
+    await expect(menu.getByRole("button", { name: /Sign Out/ }), who).toBeVisible();
+    await expect(menu.getByRole("link", { name: /^Admin/ }), who).toHaveCount(who === "admin" ? 1 : 0);
+
+    // Locked entries do nothing.
+    await menu.getByRole("button", { name: /Settings/ }).click();
+    await menu.getByRole("button", { name: /Preferences/ }).click();
+    await expect(menu, who).toBeVisible();
+    await expect(page, who).toHaveURL("/profile");
+
+    // An outside click closes the menu.
+    await page.mouse.click(10, 500);
+    await expect(menu, who).toBeHidden();
+  }
+});

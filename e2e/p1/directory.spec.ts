@@ -1,7 +1,7 @@
 import { addCommunity, addCommunityScore, addMembers, addPoints, db, deleteAllPoints } from "../db";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { hydrated, NOT_FOUND, openAdminRow } from "../flows";
+import { BRAND_DOMAIN, hydrated, NOT_FOUND, openAdminRow } from "../flows";
 
 /** Throwaway members with no account; removed afterwards, also when the test fails. */
 async function withBulk(
@@ -467,4 +467,126 @@ test("LB-009 API bad queries", async ({ anonymousApi: api }) => {
   const unknown = await api.get("/api/leaderboard?community=unknown");
   expect(unknown.status).toBe(200);
   expect(unknown.body.data).toEqual([]);
+});
+
+// --- Public profile and members, tranche 6 ---
+
+test("PUB-002 probationary", async ({ createUser, page }) => {
+  const user = await createUser({ status: "probationary", headline: "Learning in public" });
+  await page.goto(`/v/${user.memberId}`);
+  await expect(page.getByText("PROBATIONARY NODE")).toBeVisible();
+  await expect(page.getByText("PUBLIC NODE")).toHaveCount(0);
+  // Otherwise the same page.
+  await expect(page).toHaveTitle(`${user.name} // TECH30`);
+  await expect(page.locator(".t30-c-name")).toHaveText(user.name!.toUpperCase());
+  await expect(page.getByText("Learning in public")).toBeVisible();
+  await expect(page.locator(".t30-c-handle")).toHaveText(`${BRAND_DOMAIN}/v/${user.memberId}`);
+  await expect(page.getByRole("button", { name: "COPY LINK" })).toBeVisible();
+  expect(await page.content()).not.toContain(user.email);
+});
+
+test("PUB-005 bad IDs", async ({ page }) => {
+  const ids = ["abc", "T30-XXXX", encodeURIComponent("<script>"), `T30-${"A".repeat(300)}`];
+  for (const id of ids) {
+    await page.goto(`/v/${id}`);
+    await expect(page.getByText(NOT_FOUND), id.slice(0, 30)).toBeVisible();
+    await expect(page.getByText("Something went wrong"), id.slice(0, 30)).toHaveCount(0);
+  }
+});
+
+test("PUB-009 leaving the card", async ({ createUser, page }) => {
+  const user = await createUser();
+  const copy = page.getByRole("button", { name: "COPY LINK" });
+  const open = async () => {
+    await page.goto(`/v/${user.memberId}`);
+    await hydrated(copy);
+  };
+
+  // 1. A click on text inside the card stays.
+  await open();
+  await page.locator(".t30-c-name").click();
+  await expect(page).toHaveURL(`/v/${user.memberId}`);
+  await expect(page.locator(".t30-c-name")).toBeVisible();
+
+  // 2. A click outside the card goes to /members.
+  await page.mouse.click(10, 400);
+  await expect(page).toHaveURL("/members");
+
+  // 3. Escape does too.
+  await open();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/members");
+});
+
+test("MEM-002 row opens profile", async ({ createUser, page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  const user = await createUser({ name: `Clickable ${tag} Person` });
+  await page.goto(`/members?q=${encodeURIComponent(`Clickable ${tag}`)}`);
+  const row = page.locator(`a[href="/v/${user.memberId}"]`);
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page).toHaveURL(`/v/${user.memberId}`);
+  await expect(page.locator(".t30-c-name")).toHaveText(user.name!.toUpperCase());
+});
+
+test("MEM-004 branch and year filters", async ({ createUser, page }) => {
+  const tag = crypto.randomUUID().slice(0, 6).toUpperCase();
+  const branchA = `ZA${tag}`;
+  const branchB = `ZB${tag}`;
+  const hiddenBranch = `ZP${tag}`;
+  const one = await createUser({ name: `Filter One ${tag}`, branch: branchA, year: 3 });
+  const two = await createUser({ name: `Filter Two ${tag}`, branch: branchA, year: 1 });
+  const three = await createUser({ name: `Filter Three ${tag}`, branch: branchB, year: 3 });
+  // A pending user's branch is not offered.
+  await createUser({ name: `Filter Pending ${tag}`, status: "pending", branch: hiddenBranch, year: 4 });
+  const rows = page.locator('a[href^="/v/"]');
+  const group = (name: "branch" | "year") => page.getByRole("group", { name: `Filter by ${name}` });
+  const chip = (name: "branch" | "year", label: string) => group(name).getByRole("link", { name: label, exact: true });
+  const href = (user: { memberId: string }) => `/v/${user.memberId}`;
+
+  await page.goto("/members");
+  // Chips list only values held by approved users.
+  await expect(chip("branch", branchA)).toBeVisible();
+  await expect(chip("branch", branchB)).toBeVisible();
+  await expect(chip("branch", hiddenBranch)).toHaveCount(0);
+  const approved = await db().profile.findMany({ where: { status: { in: ["member", "probationary"] } }, select: { branch: true, year: true } });
+  const years = [...new Set(approved.map((p) => p.year).filter((y): y is number => y !== null))].sort();
+  await expect(group("year").getByRole("link").filter({ hasNotText: "Clear" })).toHaveText(years.map(String));
+
+  // 1. A branch, then a year, then a search: they combine.
+  await chip("branch", branchA).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("branch") === branchA && !url.searchParams.has("year"));
+  await expect(chip("branch", branchA)).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.filter({ hasText: one.name! })).toHaveCount(1);
+  await expect(rows.filter({ hasText: two.name! })).toHaveCount(1);
+  await expect(rows.filter({ hasText: three.name! })).toHaveCount(0);
+
+  await chip("year", "3").click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("branch") === branchA && url.searchParams.get("year") === "3");
+  await expect(chip("year", "3")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(`a[href="${href(one)}"]`)).toHaveCount(1);
+  await expect(page.locator(`a[href="${href(two)}"]`)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^members \(1\)/i })).toBeVisible();
+
+  const search = page.getByLabel("Search members by name");
+  await hydrated(search);
+  await search.fill(`Filter One ${tag}`);
+  await search.press("Enter");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("q") === `Filter One ${tag}` && url.searchParams.get("branch") === branchA && url.searchParams.get("year") === "3",
+  );
+  await expect(page.locator(`a[href="${href(one)}"]`)).toHaveCount(1);
+
+  // 2. Each can be removed on its own, and removing one keeps the others.
+  await chip("year", "3").click(); // the active chip
+  await expect(page).toHaveURL((url) => !url.searchParams.has("year") && url.searchParams.get("branch") === branchA);
+  await expect(chip("year", "3")).toHaveAttribute("aria-pressed", "false");
+  await chip("year", "3").click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("year") === "3" && url.searchParams.get("branch") === branchA);
+  await group("branch").getByRole("link", { name: "Clear" }).click(); // "Clear" keeps the year
+  await expect(page).toHaveURL((url) => !url.searchParams.has("branch") && url.searchParams.get("year") === "3");
+  await expect(chip("branch", branchA)).toHaveAttribute("aria-pressed", "false");
+  await group("year").getByRole("link", { name: "Clear" }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has("branch") && !url.searchParams.has("year"));
+  await expect(group("year").getByRole("link", { name: "Clear" })).toHaveCount(0);
 });
