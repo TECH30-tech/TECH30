@@ -128,3 +128,10 @@ test("API-004 list communities", async ({ createUser, anonymousApi }) => {
     await db().community.deleteMany({ where: { id: { in: [first.id, second.id, inactive.id] } } });
   }
 });
+
+test("API-001 health", async ({ anonymousApi: api }) => {
+  const result = await api.get("/api/health");
+  expect(result.status).toBe(200);
+  expect(result.body.data).toEqual({ status: "ok" });
+  // With the database down it answers 500 without detail. That half needs the database stopped by hand.
+});
