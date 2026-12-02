@@ -11,6 +11,7 @@ Written from the source on `tests/playwright`. The app was not run, so every ope
 - 2026-12-01: the `/apply` UI was tidied on purpose in PR #5; APPLY-001 and GH-001 were updated to match.
 - 2026-12-02: corrected the Test setup row for per-account rate limits: repo checks allow a burst of 5, then 10 a minute; the 30 is the separate GitHub budget (found while writing GH-020).
 - 2026-12-02: added SB-32 (focus is not returned to "Change sigil" after saving a sigil), found by PROF-060.
+- 2026-12-02: P1 tranche 3 implemented GH-002, 003, 010 to 014, 016, 017, 019, 020 and 021 (`e2e/p1/github.spec.ts`). No case added. Found while writing GH-020: the Test setup row "Per-account rate limits" says about 30 repo checks, but `POST /api/apply/repo-check` allows a burst of 5, then 10 a minute (`limitAccount('repo-check', …, { rpm: 10, burst: 5 })`); the 30 is the separate GitHub budget (`limitGitHubUse`, burst 30, then 1 a minute). Tests that send more than 5 checks use a second user. The row was corrected in tranche 4.
 
 ## Test setup
 
