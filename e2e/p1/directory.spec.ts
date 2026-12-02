@@ -1,4 +1,5 @@
 import { addCommunity, addCommunityScore, addMembers, addPoints, db, deleteAllPoints } from "../db";
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { hydrated, NOT_FOUND, openAdminRow } from "../flows";
 
@@ -265,4 +266,205 @@ test("LB-010 community scores", async ({ createUser, anonymousApi: api }) => {
     await db().community.delete({ where: { id: community.id } });
     await db().profile.deleteMany({ where: { id: { in: bulk } } });
   }
+});
+
+// --- Leaderboard, tranche 5 ---
+
+const rowsOf = (page: Page) => page.locator("a.t30-leaderboard-row");
+const rowTexts = (page: Page) =>
+  rowsOf(page).evaluateAll((items) =>
+    items.map((item) => ({
+      href: item.getAttribute("href"),
+      rank: item.firstElementChild!.textContent,
+      points: item.lastElementChild!.textContent,
+      text: item.textContent ?? "",
+    })),
+  );
+
+/** Awards made by hand, for users that are removed afterwards. Starts from no points at all. */
+async function withPoints(
+  refreshCache: () => Promise<void>,
+  setup: () => Promise<void>,
+  run: () => Promise<void>,
+  extraCleanup: () => Promise<void> = async () => {},
+) {
+  await deleteAllPoints();
+  try {
+    await setup();
+    await refreshCache();
+    await run();
+  } finally {
+    await deleteAllPoints();
+    await extraCleanup();
+    await refreshCache();
+  }
+}
+
+test("LB-001 empty", async ({ page, refreshCache }) => {
+  await withPoints(refreshCache, async () => {}, async () => {
+    await page.goto("/leaderboard");
+    await expect(page.getByText("No points awarded yet.")).toBeVisible();
+    await expect(rowsOf(page)).toHaveCount(0);
+  });
+});
+
+test("LB-002 ranking", async ({ createUser, page, refreshCache }) => {
+  const tag = crypto.randomUUID().slice(0, 6);
+  const first = await createUser({ name: `Rank A ${tag}` });
+  const tiedOne = await createUser({ name: `Rank B ${tag}` });
+  const tiedTwo = await createUser({ name: `Rank C ${tag}` });
+  const probationary = await createUser({ name: `Rank D ${tag}`, status: "probationary" });
+  await withPoints(
+    refreshCache,
+    async () => {
+      await addPoints(first.id, 30);
+      await addPoints(tiedOne.id, 20);
+      await addPoints(tiedTwo.id, 20);
+      await addPoints(probationary.id, 5);
+    },
+    async () => {
+      // A logged-out visitor.
+      await page.goto("/leaderboard");
+      await expect(rowsOf(page)).toHaveCount(4);
+      const rows = await rowTexts(page);
+      // Ties share a rank and the next one skips: 1, 2, 2, 4.
+      expect(rows.map((row) => [row.rank, row.points])).toEqual([["#1", "30"], ["#2", "20"], ["#2", "20"], ["#4", "5"]]);
+      expect(rows[0].href).toBe(`/v/${first.memberId}`);
+      expect(rows.slice(1, 3).map((row) => row.href).sort()).toEqual([`/v/${tiedOne.memberId}`, `/v/${tiedTwo.memberId}`].sort());
+      expect(rows[3].href).toBe(`/v/${probationary.memberId}`);
+      // Only the probationary row is badged.
+      expect(rows.map((row) => /Probationary/.test(row.text))).toEqual([false, false, false, true]);
+      // No emails anywhere on the page.
+      expect(await page.content()).not.toContain("@e2e.test");
+    },
+  );
+});
+
+test("LB-003 sums, zero and negatives", async ({ createUser, page, refreshCache }) => {
+  const tag = crypto.randomUUID().slice(0, 6);
+  const sum = await createUser({ name: `Sum Fifteen ${tag}` });
+  const zero = await createUser({ name: `Sum Zero ${tag}` });
+  const negative = await createUser({ name: `Sum Negative ${tag}` });
+  await withPoints(
+    refreshCache,
+    async () => {
+      await addPoints(sum.id, 10);
+      await addPoints(sum.id, 5);
+      await addPoints(zero.id, 10);
+      await addPoints(zero.id, -10);
+      await addPoints(negative.id, -5);
+    },
+    async () => {
+      await page.goto("/leaderboard");
+      await expect(rowsOf(page)).toHaveCount(2);
+      const rows = await rowTexts(page);
+      expect(rows.map((row) => row.href)).toEqual([`/v/${sum.memberId}`, `/v/${negative.memberId}`]);
+      expect(rows.map((row) => row.points)).toEqual(["15", "-5"]);
+      expect(rows.map((row) => row.rank)).toEqual(["#1", "#2"]);
+      await expect(page.getByText(`Sum Zero ${tag}`)).toHaveCount(0);
+    },
+  );
+});
+
+test("LB-004 this month", async ({ createUser, page, refreshCache }) => {
+  const tag = crypto.randomUUID().slice(0, 6);
+  const both = await createUser({ name: `Month Both ${tag}` });
+  const old = await createUser({ name: `Month Old ${tag}` });
+  // The first instant of this month in India (UTC+5:30, no daylight saving time).
+  const shifted = new Date(Date.now() + 5.5 * 3600_000);
+  const monthStart = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), 1) - 5.5 * 3600_000);
+  await withPoints(
+    refreshCache,
+    async () => {
+      await addPoints(both.id, 10, new Date(monthStart.getTime() - 60_000));
+      await addPoints(both.id, 5, new Date(monthStart.getTime() + 60_000));
+      await addPoints(old.id, 7, new Date(monthStart.getTime() - 60_000));
+    },
+    async () => {
+      const tab = (name: string) => page.getByRole("navigation", { name: "Leaderboard period" }).getByRole("link", { name });
+      await page.goto("/leaderboard");
+      await expect(tab("All time")).toHaveAttribute("aria-current", "page");
+      await expect(tab("This month")).not.toHaveAttribute("aria-current", "page");
+      await expect(page.getByText("GLOBAL RANKINGS // ALL TIME")).toBeVisible();
+      expect((await rowTexts(page)).map((row) => row.points)).toEqual(["15", "7"]);
+
+      await tab("This month").click();
+      await expect(page).toHaveURL(/period=month/);
+      await expect(tab("This month")).toHaveAttribute("aria-current", "page");
+      await expect(page.getByText("GLOBAL RANKINGS // THIS MONTH")).toBeVisible();
+      const rows = await rowTexts(page);
+      expect(rows.map((row) => [row.href, row.points])).toEqual([[`/v/${both.memberId}`, "5"]]);
+
+      await page.goto("/leaderboard?period=bogus");
+      await expect(page.getByText("GLOBAL RANKINGS // ALL TIME")).toBeVisible();
+      await expect(tab("All time")).toHaveAttribute("aria-current", "page");
+    },
+  );
+});
+
+test("LB-006 your rank", async ({ createUser, browser, refreshCache }) => {
+  const below = await createUser({ name: "Rank Below Fifty" });
+  const nobody = await createUser({ name: "Rank No Points" });
+  const pending = await createUser({ name: "Rank Pending", status: "pending" });
+  const top = await createUser({ name: "Rank Top Scorer" });
+  let bulk: string[] = [];
+  await withPoints(
+    refreshCache,
+    async () => {
+      bulk = await addMembers(50);
+      // 50 members with 10 to 59 points and one with 1000: the signed-in member, with 3, is 52nd.
+      for (const [index, id] of bulk.entries()) await addPoints(id, 10 + index);
+      await addPoints(below.id, 3);
+      await addPoints(pending.id, 500);
+      await addPoints(top.id, 1000);
+    },
+    async () => {
+      const yourRow = (page: Page) => page.getByText("Your rank", { exact: true });
+      const visit = async (page: Page, rows = 50) => {
+        await page.goto("/leaderboard");
+        await expect(rowsOf(page)).toHaveCount(rows);
+      };
+
+      // Below the 50th: the top 50 plus their own row.
+      await visit(below.page, 51);
+      await expect(yourRow(below.page)).toBeVisible();
+      const own = below.page.locator(`a.t30-leaderboard-row[href="/v/${below.memberId}"]`);
+      await expect(own).toHaveCount(1);
+      await expect(own.locator("> div").first()).toHaveText("#52");
+      await expect(own.locator("> div").last()).toHaveText("3");
+      expect(await rowsOf(below.page).count()).toBe(51);
+      // The 50 rows above it do not include it.
+      expect(((await rowTexts(below.page)).slice(0, 50)).map((row) => row.href)).not.toContain(`/v/${below.memberId}`);
+
+      // No such row: in the top 50, no points, pending, logged out.
+      for (const [label, user] of [["top 50", top], ["no points", nobody], ["pending", pending]] as const) {
+        await visit(user.page);
+        await expect(yourRow(user.page), label).toHaveCount(0);
+      }
+      const visitor = await browser.newContext();
+      try {
+        const page = await visitor.newPage();
+        await visit(page);
+        await expect(yourRow(page), "logged out").toHaveCount(0);
+      } finally {
+        await visitor.close();
+      }
+    },
+    async () => {
+      await db().profile.deleteMany({ where: { id: { in: bulk } } });
+    },
+  );
+});
+
+test("LB-009 API bad queries", async ({ anonymousApi: api }) => {
+  // A repeated parameter is 400. Other invalid ones are 422.
+  expect((await api.get("/api/leaderboard?period=all&period=month")).status).toBe(400);
+  for (const query of ["period=week", "foo=1", "community=bad%20slug!"]) {
+    const result = await api.get(`/api/leaderboard?${query}`);
+    expect(result.status, query).toBe(422);
+  }
+  // An unknown community is not an error.
+  const unknown = await api.get("/api/leaderboard?community=unknown");
+  expect(unknown.status).toBe(200);
+  expect(unknown.body.data).toEqual([]);
 });

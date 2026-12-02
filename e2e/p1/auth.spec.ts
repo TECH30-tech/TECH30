@@ -110,3 +110,40 @@ test("GEN-009 security headers", async ({ page }) => {
   expect(new Set(nonces).size, "a new nonce on each request").toBe(nonces.length);
   expect(violations).toEqual([]);
 });
+
+const LOGIN_MESSAGES: [code: string, message: string][] = [
+  ["missing_code", "The sign-in link was incomplete. Try again."],
+  ["auth_callback", "Google sign-in failed. Try again."],
+  ["access_denied", "You cancelled the Google sign-in."],
+  ["provider_error", "Google returned an error. Try again later."],
+  ["no_session", "We couldn't create your session. Try again."],
+  ["profile_init", "We couldn't set up your profile. Try again."],
+  ["oauth_start", "Could not start Google sign-in. Try again."],
+];
+
+test("AUTH-004 login page", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByText("ESTABLISH SIGNAL")).toBeVisible();
+  await expect(page.getByText("One account. One channel. No passwords.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "CONTINUE WITH GOOGLE" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Return to transmission/ })).toHaveAttribute("href", "/");
+  // No password or email field, and no error message.
+  await expect(page.locator("input, textarea")).toHaveCount(0);
+  for (const [, message] of [...LOGIN_MESSAGES, ["", "Something went wrong. Try again."]]) {
+    await expect(page.getByText(message), message).toHaveCount(0);
+  }
+});
+
+test("AUTH-005 login error messages", async ({ page }) => {
+  for (const [code, message] of LOGIN_MESSAGES) {
+    await page.goto(`/login?error=${code}`);
+    await expect(page.getByText(message, { exact: true }), code).toBeVisible();
+  }
+
+  // Anything else gets the plain message, and the input is not shown.
+  const hostile = "<script>x</script>";
+  await page.goto(`/login?error=${encodeURIComponent(hostile)}`);
+  await expect(page.getByText("Something went wrong. Try again.", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("x</script>");
+  expect(await page.content()).not.toContain(hostile);
+});
