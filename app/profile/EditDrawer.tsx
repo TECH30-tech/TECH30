@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { SigilAvatar } from "../components/SigilAvatar";
 import { openDrawerEntry } from "./drawerHistory";
+import { initialFocusReturn, stepFocusReturn } from "./focusReturn";
 import { SUMMARY_MAX } from "@/lib/constants";
 import { resumeUrlError } from "@/lib/resume-link";
 
@@ -45,7 +46,7 @@ export function EditDrawer({
   const dialogRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const sigilBtnRef = useRef<HTMLButtonElement>(null);
-  const wasCoveredRef = useRef(false);
+  const focusReturnRef = useRef(initialFocusReturn);
   // "kept" = the user backed out of the discard prompt, so CANCEL takes focus again.
   const [discard, setDiscard] = useState<"idle" | "asking" | "kept">("idle");
 
@@ -82,10 +83,12 @@ export function EditDrawer({
     };
   }, []);
 
+  // Also waits out a save: the button is disabled while it runs.
   useEffect(() => {
-    if (wasCoveredRef.current && !covered) sigilBtnRef.current?.focus();
-    wasCoveredRef.current = covered;
-  }, [covered]);
+    const step = stepFocusReturn(focusReturnRef.current, { covered, saving });
+    focusReturnRef.current = step.state;
+    if (step.focus) sigilBtnRef.current?.focus();
+  }, [covered, saving]);
 
   useEffect(() => {
     if (covered) return; // the sigil editor handles its own Escape
