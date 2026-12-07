@@ -839,3 +839,9 @@ body.modal-open main {
   .t30-admin h1 { font-size: 44px !important; }
   .t30-page-skel { padding-top: 124px; }
 }
+
+/* next dev with DEV_AUTH_EMAIL only (app/layout.tsx) */
+.t30-dev-banner {
+  position: fixed; left: 0; bottom: 0; z-index: 200; padding: 4px 10px; pointer-events: none;
+  background: #e5594f; color: #07070a; font: 700 11px/1.4 var(--font-mono), monospace; letter-spacing: 0.12em;
+}

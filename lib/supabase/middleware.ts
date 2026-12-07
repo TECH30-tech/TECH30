@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getEnv } from '@/lib/env';
+import { devAuthEmail } from '@/lib/dev-auth';
 
 const PROTECTED_PREFIXES = ['/profile', '/onboarding', '/submissions'];
 
@@ -30,7 +31,8 @@ export async function updateSession(request: NextRequest) {
   // getClaims also refreshes an expired session, and verifies the JWT locally
   // when the project uses asymmetric signing keys (no Auth round trip).
   const { data } = await supabase.auth.getClaims();
-  const user = data?.claims?.sub ?? null;
+  // Dev login: the page itself resolves the profile (lib/supabase/server.ts).
+  const user = data?.claims?.sub ?? (devAuthEmail() ? 'dev' : null);
 
   const pathname = request.nextUrl.pathname;
   const requiresAuth = PROTECTED_PREFIXES.some(

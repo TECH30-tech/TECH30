@@ -26,7 +26,8 @@ export function HomeClient() {
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
-      setFirstName(data.session ? firstNameOf(data.session.user) : null);
+      // Dev login (next dev only): signed in, no Google name.
+      setFirstName(data.session ? firstNameOf(data.session.user) : document.body.dataset.devAuth ? "" : null);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {

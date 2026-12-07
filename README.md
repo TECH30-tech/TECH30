@@ -30,6 +30,16 @@ Open [http://localhost:3000](http://localhost:3000).
 - Email provider disabled in Supabase.
 - Run `supabase/make_admin.sql` by hand to promote the first admin.
 
+## Dev login (no Google)
+
+For local work only. Add to `.env.local`, then restart `npm run dev`:
+
+```
+DEV_AUTH_EMAIL=you@example.com
+```
+
+The app then acts as the existing profile with that email (a red `DEV LOGIN` tag shows bottom-left). The profile must already exist: sign in with Google once, or pick any email from `npm run db:studio`. It only works under `npm run dev`; `next build`, `next start` and Vercel ignore it. Remove the line to go back to Google sign-in. Sign Out does nothing while it is set.
+
 ## Database connection
 
 `DATABASE_URL` is the Supabase **transaction pooler** (port 6543, with `pgbouncer=true`). `DIRECT_URL` is the direct connection, used by migrations.

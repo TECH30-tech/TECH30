@@ -55,7 +55,8 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
 
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
-      updateFromSession(data.session?.user ?? null);
+      const devEmail = document.body.dataset.devAuth;
+      updateFromSession(data.session?.user ?? (devEmail ? { email: devEmail } : null));
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {

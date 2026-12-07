@@ -3,6 +3,7 @@ import { Anton, Space_Mono } from "next/font/google";
 import "./globals.css";
 import Cursor from "@/components/Cursor";
 import { BackgroundLayers } from "./components/BackgroundLayers";
+import { devAuthEmail } from "@/lib/dev-auth";
 
 // Nonce-based CSP requires dynamic rendering so every request gets a fresh nonce.
 export const dynamic = "force-dynamic";
@@ -43,9 +44,12 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const devEmail = devAuthEmail();
   return (
     <html lang="en" className={`${anton.variable} ${spaceMono.variable} h-full`}>
-      <body className="min-h-full">
+      {/* data-dev-auth tells the client widgets the dev login is on (next dev only) */}
+      <body className="min-h-full" data-dev-auth={devEmail ?? undefined}>
+        {devEmail && <div className="t30-dev-banner">DEV LOGIN · {devEmail}</div>}
         <BackgroundLayers />
         {children}
         <Cursor />
