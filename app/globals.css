@@ -141,6 +141,7 @@ body {
   .t30-snow { display: none; }
   .t30-grain { animation: none; }
   .t30-home-dot, .t30-nav-brandsig { animation: none !important; }
+  .t30-skel { animation: none; background: rgba(233,231,224,0.1); }
 }
 
 @keyframes redRipple {
@@ -222,13 +223,21 @@ body {
   outline: 2px solid #ece8df; outline-offset: 4px;
 }
 /* phones: brand and account control share the first row, links wrap beneath */
+/* phones: brand and account control share the first row; the links are one
+   swipeable row beneath, so the nav stays ~98px tall however many links exist */
 @media (max-width: 600px) {
   .t30-nav { padding: 0 20px; row-gap: 0; }
   .t30-nav-left { display: contents; }
   .t30-nav-tabs {
-    display: flex; flex-wrap: wrap; column-gap: 16px; order: 1; flex-basis: 100%;
-    padding-bottom: 8px; position: relative; z-index: 1;
+    display: flex; flex-wrap: nowrap; column-gap: 22px; order: 1;
+    flex-basis: calc(100% + 40px); margin: 0 -20px; padding: 0 20px 4px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+    position: relative; z-index: 1;
   }
+  .t30-nav-tabs::-webkit-scrollbar { display: none; }
+  .t30-nav-tabs .t30-nav-tab { padding: 10px 0; } /* 40px tap target */
   .t30-brand, .t30-nav-right { margin: 8px 0; z-index: 1; }
 }
 .t30-nav-drop {
@@ -800,4 +809,33 @@ body.modal-open main {
 }
 .t30-filter-chip-active:hover {
   border-color: rgba(126,200,227,0.8) !important;
+}
+
+/* ===== ROUTE LOADING (PageSkeleton) ===== */
+.t30-page-skel {
+  position: relative; z-index: 10; min-height: 100vh; padding: 140px 24px 96px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; color: #e9e7e0;
+}
+.t30-page-skel-title {
+  font-family: var(--font-anton), Anton, sans-serif; font-weight: 400; text-transform: uppercase;
+  font-size: clamp(56px, 14vw, 120px); line-height: 0.9; margin-bottom: 18px; opacity: 0.35;
+}
+.t30-page-skel-sub { width: min(320px, 70%); height: 12px; margin-bottom: 36px; }
+.t30-page-skel-row { display: block; width: min(880px, 100%); height: 80px; }
+
+/* ===== PHONES (every route) ===== */
+/* iOS zooms into any focused field under 16px */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px !important; }
+  .t30-filter-chip, .t30-filter-chip-active { padding: 10px 14px !important; }
+}
+@media (max-width: 600px) {
+  /* fixed footer label sat on top of the list */
+  .t30-label-bottom { display: none; }
+  /* the handle crushed the name column; the profile page shows it */
+  .t30-member-handle { display: none; }
+  .t30-member-row { padding: 14px !important; }
+  .t30-admin { padding: 120px 16px 64px !important; }
+  .t30-admin h1 { font-size: 44px !important; }
+  .t30-page-skel { padding-top: 124px; }
 }
