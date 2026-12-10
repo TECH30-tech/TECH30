@@ -33,14 +33,31 @@
 .subs-name a { color: inherit; text-decoration: none; cursor: none; }
 .subs-name a:hover { text-decoration: underline; }
 .subs-meta { font-size: 12px; letter-spacing: 0.12em; color: #a3a9b6; }
-.subs-meta a { color: inherit; text-decoration: none; cursor: none; }
-.subs-meta a:hover { text-decoration: underline; }
 .subs-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .subs-links a {
   display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; cursor: none;
   border: 1px solid rgba(233,231,224,0.3); color: #e9e7e0; text-decoration: none; font-size: 12px; letter-spacing: 0.08em;
 }
 .subs-links a:hover { background: #e9e7e0; color: #12141b; }
+
+/* admin-only email block: outlined, link on the left, copy square on the right */
+.subs-email {
+  display: inline-flex; align-items: stretch; min-height: 40px; margin-left: auto; min-width: 0;
+  border: 1px solid rgba(233,231,224,0.3); font-size: 12px; letter-spacing: 0.08em;
+}
+.subs-email:has(.subs-copy:is(:hover, :focus-visible)) { border-color: #e9e7e0; }
+.subs-links .subs-email-link, .subs-links .subs-email-link:hover {
+  flex: 1 1 0; min-width: 0; gap: 10px; justify-content: flex-start; border: 0; background: none; color: #e9e7e0;
+}
+.subs-email-link svg { flex: none; color: #a3a9b6; }
+.subs-email-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subs-copy {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; padding: 0;
+  background: transparent; color: #e9e7e0; border: 0; border-left: 1px solid rgba(233,231,224,0.3);
+  font: inherit; cursor: none;
+}
+.subs-copy:is(:hover, :focus-visible) { background: #e9e7e0; color: #14181f; }
+.subs-copy[data-copied] { padding: 0 12px; background: transparent; color: #c6f135; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; }
 .subs-writeup { margin-top: 14px; border-top: 1px solid rgba(233,231,224,0.1); padding-top: 10px; }
 .subs-writeup summary {
   font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #a3a9b6;
@@ -58,15 +75,16 @@
 }
 .subs-button:hover { background: transparent; color: #e9e7e0; }
 
-.subs-page :is(a, summary):focus-visible { outline: 2px solid #e9e7e0; outline-offset: 3px; }
+.subs-page :is(a, summary, button):focus-visible { outline: 2px solid #e9e7e0; outline-offset: 3px; }
 
 @media (hover: none), (pointer: coarse) {
-  .subs-chip, .subs-name a, .subs-meta a, .subs-links a, .subs-writeup summary, .subs-button { cursor: pointer; }
+  .subs-chip, .subs-name a, .subs-links a, .subs-copy, .subs-writeup summary, .subs-button { cursor: pointer; }
 }
 @media (max-width: 600px) {
   .subs-page { padding: 124px 16px 64px; }
   .subs-card { padding: 16px; }
   .subs-links a { flex: 1 1 140px; justify-content: center; }
+  .subs-email { width: 100%; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .subs-card { animation: none; }
