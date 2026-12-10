@@ -8,6 +8,7 @@ import { canSeeSubmissions, isActiveAdmin } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/supabase/server";
 import { submissionId } from "@/lib/apply/submissions";
+import { CopyEmailButton } from "./CopyEmailButton";
 import { submissionUserSelect } from "@/lib/submission-user-select";
 import "./submissions.css";
 
@@ -137,11 +138,6 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                     {s.user.memberId ? <Link href={`/v/${s.user.memberId}`}>{who}</Link> : who}
                   </h2>
                   {meta && <p className="subs-meta">{meta}</p>}
-                  {isAdmin && s.user.email && (
-                    <p className="subs-meta">
-                      <a href={`mailto:${s.user.email}`}>{s.user.email}</a>
-                    </p>
-                  )}
                   <div className="subs-links">
                     {repo && (
                       <a href={`https://github.com/${repo}`} target="_blank" rel="noopener noreferrer ugc">
@@ -152,6 +148,18 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                       <a href={live} target="_blank" rel="noopener noreferrer ugc">
                         Live project ↗
                       </a>
+                    )}
+                    {isAdmin && s.user.email && (
+                      <div className="subs-email">
+                        <a className="subs-email-link" href={`mailto:${s.user.email}`}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="14" />
+                            <path d="M3 7l9 6 9-6" />
+                          </svg>
+                          <span>{s.user.email}</span>
+                        </a>
+                        <CopyEmailButton email={s.user.email} />
+                      </div>
                     )}
                   </div>
                   {(s.parts || s.hardestProblem) && (
