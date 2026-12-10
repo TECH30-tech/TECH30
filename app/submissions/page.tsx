@@ -8,6 +8,7 @@ import { canSeeSubmissions, isActiveAdmin } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/supabase/server";
 import { submissionId } from "@/lib/apply/submissions";
+import { submissionUserSelect } from "@/lib/submission-user-select";
 import "./submissions.css";
 
 export const metadata: Metadata = {
@@ -73,7 +74,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
             parts: true,
             hardestProblem: true,
             submittedAt: true,
-            user: { select: { name: true, memberId: true, branch: true, year: true } },
+            user: { select: submissionUserSelect(isAdmin) },
           },
           orderBy: { submittedAt: "desc" },
           take: LIMIT,
@@ -136,6 +137,11 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                     {s.user.memberId ? <Link href={`/v/${s.user.memberId}`}>{who}</Link> : who}
                   </h2>
                   {meta && <p className="subs-meta">{meta}</p>}
+                  {isAdmin && s.user.email && (
+                    <p className="subs-meta">
+                      <a href={`mailto:${s.user.email}`}>{s.user.email}</a>
+                    </p>
+                  )}
                   <div className="subs-links">
                     {repo && (
                       <a href={`https://github.com/${repo}`} target="_blank" rel="noopener noreferrer ugc">
