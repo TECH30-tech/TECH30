@@ -33,6 +33,8 @@
 .subs-name a { color: inherit; text-decoration: none; cursor: none; }
 .subs-name a:hover { text-decoration: underline; }
 .subs-meta { font-size: 12px; letter-spacing: 0.12em; color: #a3a9b6; }
+.subs-meta a { color: inherit; text-decoration: none; cursor: none; }
+.subs-meta a:hover { text-decoration: underline; }
 .subs-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .subs-links a {
   display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; cursor: none;
@@ -59,7 +61,7 @@
 .subs-page :is(a, summary):focus-visible { outline: 2px solid #e9e7e0; outline-offset: 3px; }
 
 @media (hover: none), (pointer: coarse) {
-  .subs-chip, .subs-name a, .subs-links a, .subs-writeup summary, .subs-button { cursor: pointer; }
+  .subs-chip, .subs-name a, .subs-meta a, .subs-links a, .subs-writeup summary, .subs-button { cursor: pointer; }
 }
 @media (max-width: 600px) {
   .subs-page { padding: 124px 16px 64px; }
