@@ -90,7 +90,8 @@ export function useNavGlField() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || prefersReducedMotion()) return;
+    // Touch screens have no hover to react to: skip the per-frame GL loop there.
+    if (!canvas || prefersReducedMotion() || window.matchMedia("(hover: none)").matches) return;
 
     const ctx = buildGL(canvas);
     if (!ctx) return;

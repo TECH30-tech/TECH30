@@ -46,10 +46,17 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portal guard, runs once after hydration
     setMounted(true);
+    // Phones scroll the tab row sideways: keep the current page's tab in view.
+    const active = document.querySelector<HTMLElement>(".t30-nav-tabs .t30-active");
+    const row = active?.parentElement;
+    if (active && row && row.scrollWidth > row.clientWidth) {
+      row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    }
 
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
-      updateFromSession(data.session?.user ?? null);
+      const devEmail = document.body.dataset.devAuth;
+      updateFromSession(data.session?.user ?? (devEmail ? { email: devEmail } : null));
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
@@ -257,21 +264,21 @@ export function Navbar({ isAdmin, minimal }: { isAdmin?: boolean; minimal?: bool
       {mounted && isLoggedIn && createPortal(
         <div ref={dropRef} className="t30-nav-drop" style={{ display: "none" }}>
           <div className="t30-dd-head">NODE STATUS</div>
-          <a
+          <Link
             href="/profile"
             className={`t30-dd-link${isProfile ? " t30-dd-active" : ""}`}
             onClick={() => setDropOpen(false)}
           >
             View Credential <span>{isProfile ? "●" : "↗"}</span>
-          </a>
+          </Link>
           {isAdmin && (
-            <a
+            <Link
               href="/admin"
               className="t30-dd-link"
               onClick={() => setDropOpen(false)}
             >
               Admin <span>↗</span>
-            </a>
+            </Link>
           )}
           <button className="t30-dd-lock">
             Settings <span>LOCKED</span>

@@ -11,6 +11,10 @@ interface AdminCheck {
 export const isActiveAdmin = (p: AdminCheck | null | undefined): boolean =>
   !!p && (p.isOwner || (p.isAdmin && p.status !== 'pending'));
 
+// /submissions: full members and active admins. Probationary and pending are out.
+export const canSeeSubmissions = (p: AdminCheck | null | undefined): boolean =>
+  !!p && (p.status === 'member' || isActiveAdmin(p));
+
 export async function getIsAdmin(userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
   const profile = await prisma.profile.findUnique({

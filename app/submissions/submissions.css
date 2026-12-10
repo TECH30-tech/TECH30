@@ -1,0 +1,71 @@
+/* /submissions only. Every class is prefixed subs-. */
+.subs-page {
+  position: relative; z-index: 10; min-height: 100vh; max-width: 880px; margin: 0 auto;
+  padding: 140px 24px 96px; color: #e9e7e0; font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 14px; line-height: 1.6; overflow-wrap: anywhere;
+}
+.subs-header { text-align: center; margin-bottom: 36px; }
+.subs-kicker { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.5; }
+.subs-title {
+  font-family: var(--font-anton), Anton, sans-serif; font-weight: 400; text-transform: uppercase;
+  font-size: clamp(56px, 14vw, 120px); line-height: 0.9; margin: 10px 0 18px;
+}
+.subs-muted { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: #a3a9b6; }
+
+.subs-cycles { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 24px; padding-bottom: 4px; }
+.subs-chip {
+  flex: none; padding: 8px 14px; border: 1px solid rgba(233,231,224,0.18); color: inherit; text-decoration: none;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; cursor: none;
+}
+.subs-chip[aria-current="page"] { border-color: #e9e7e0; background: #e9e7e0; color: #12141b; }
+
+.subs-list { list-style: none; display: grid; gap: 12px; }
+.subs-card {
+  border: 1px solid rgba(233,231,224,0.12); background: rgba(10,14,22,0.45); padding: 18px 20px;
+  animation: t30-fadein 0.3s ease both;
+}
+.subs-card-top {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
+  font-size: 11px; letter-spacing: 0.16em; color: #a3a9b6;
+}
+.subs-id { font-weight: 700; color: #e9e7e0; }
+.subs-name { font-size: 18px; font-weight: 700; letter-spacing: 0.03em; margin-top: 8px; }
+.subs-name a { color: inherit; text-decoration: none; cursor: none; }
+.subs-name a:hover { text-decoration: underline; }
+.subs-meta { font-size: 12px; letter-spacing: 0.12em; color: #a3a9b6; }
+.subs-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.subs-links a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; cursor: none;
+  border: 1px solid rgba(233,231,224,0.3); color: #e9e7e0; text-decoration: none; font-size: 12px; letter-spacing: 0.08em;
+}
+.subs-links a:hover { background: #e9e7e0; color: #12141b; }
+.subs-writeup { margin-top: 14px; border-top: 1px solid rgba(233,231,224,0.1); padding-top: 10px; }
+.subs-writeup summary {
+  font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #a3a9b6;
+  padding: 8px 0; cursor: none; list-style-position: inside;
+}
+.subs-writeup h3 { font-size: 11px; font-weight: 400; letter-spacing: 0.2em; text-transform: uppercase; color: #a3a9b6; margin-top: 12px; }
+.subs-writeup p { white-space: pre-wrap; margin-top: 4px; }
+.subs-empty { text-align: center; opacity: 0.5; margin-top: 40px; font-size: 13px; }
+
+.subs-locked { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; }
+.subs-button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 32px; margin-top: 28px;
+  background: #e9e7e0; color: #12141b; border: 1.5px solid #e9e7e0; text-decoration: none; cursor: none;
+  font-weight: 700; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase;
+}
+.subs-button:hover { background: transparent; color: #e9e7e0; }
+
+.subs-page :is(a, summary):focus-visible { outline: 2px solid #e9e7e0; outline-offset: 3px; }
+
+@media (hover: none), (pointer: coarse) {
+  .subs-chip, .subs-name a, .subs-links a, .subs-writeup summary, .subs-button { cursor: pointer; }
+}
+@media (max-width: 600px) {
+  .subs-page { padding: 124px 16px 64px; }
+  .subs-card { padding: 16px; }
+  .subs-links a { flex: 1 1 140px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subs-card { animation: none; }
+}

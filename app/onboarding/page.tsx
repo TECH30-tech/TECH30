@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseClient, getSessionUser } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import OnboardingClient from "./OnboardingClient";
 
 export default async function OnboardingPage() {
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
 
   if (!user) {
     redirect("/login");
@@ -19,7 +18,10 @@ export default async function OnboardingPage() {
     redirect("/profile");
   }
 
-  const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+  // Google name prefill; absent under the dev login.
+  const supabase = await createServerSupabaseClient();
+  const { data: { user: authUser } } = await supabase.auth.getUser();
+  const metadata = (authUser?.user_metadata ?? {}) as Record<string, unknown>;
   const googleName =
     (typeof metadata.full_name === "string" && metadata.full_name) ||
     (typeof metadata.name === "string" && metadata.name) ||

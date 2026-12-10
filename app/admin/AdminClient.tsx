@@ -291,6 +291,7 @@ export function AdminClient({ profiles, currentUserId, isOwner, recentAwards }: 
 
   return (
     <main
+      className="t30-admin"
       style={{
         minHeight: "100vh",
         color: "#e9e7e0",

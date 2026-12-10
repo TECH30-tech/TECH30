@@ -8,4 +8,5 @@ export const NAV_ITEMS: { label: string; href?: string }[] = [
   { label: "Tech30" },
   { label: "Games" },
   { label: "Apply", href: "/apply" },
+  { label: "Submissions", href: "/submissions" },
 ];

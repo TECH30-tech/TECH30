@@ -111,7 +111,7 @@ textarea.apply-input { resize: vertical; min-height: 150px; }
 
 /* the nav links wrap below the brand on phones */
 @media (max-width: 600px) {
-  .apply-page { padding: 190px 20px 64px; } /* the nav is up to 169px tall */
+  .apply-page { padding: 124px 20px 64px; } /* the nav is ~98px tall here */
   .apply-step { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 32px 0; }
   .apply-numeral { font-size: 48px; }
   .apply-actions { width: 100%; }

@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { getEnv } from '@/lib/env';
+import { devAuthEmail } from '@/lib/dev-auth';
 
 interface CookieToSet {
   name: string;
@@ -40,6 +41,14 @@ export interface SessionUser {
  * otherwise. Roles/status are NOT in the token: check those against the DB.
  */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  const devEmail = devAuthEmail();
+  if (devEmail) {
+    // Dev only: act as an existing profile. Never creates one.
+    const { prisma } = await import('@/lib/prisma');
+    const profile = await prisma.profile.findUnique({ where: { email: devEmail }, select: { id: true, email: true } });
+    if (!profile) console.warn(`DEV_AUTH_EMAIL matches no profile: ${devEmail}. Sign in with Google once to create it.`);
+    return profile;
+  }
   const supabase = await createServerSupabaseClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;

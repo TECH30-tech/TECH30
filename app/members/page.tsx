@@ -514,6 +514,7 @@ function Section({
                 )}
               </div>
               <div
+                className="t30-member-handle"
                 style={{
                   fontSize: 10,
                   opacity: 0.35,
